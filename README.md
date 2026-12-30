@@ -67,7 +67,7 @@ On a large screen the host can read ahead, see the answers and manage scores bes
 
 ### Write clues with AI
 
-Name all 6 or 12 categories plus Final; writing starts once every one has a name. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. Categories marked **About us** use only the facts you type and are never searched.
+Name all 6 or 12 categories plus Final; writing starts once every one has a name. Claude writes each category, and a second request solves the clues without being shown the intended answers: from memory first, then with web search for any it is not certain of. A clue is **Verified** only when both answers match, one answer fits, and the solver was certain or found a source. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. Categories marked **About us** use only the facts you type and are never searched.
 
 Every category you write is kept under **Past categories** in that browser. Reuse one for free with **Use a past one**; new clues also avoid the 200 most recent answers. Browsers can clear this data, so use **Back up** and **Restore**. The server keeps no games.
 
@@ -79,7 +79,7 @@ Every category you write is kept under **Past categories** in that browser. Reus
 | `CLAUDE_CHECK_MODEL` | `claude-haiku-5-5` | Checks the answers. Same rule. |
 | `DAILY_GENERATION_LIMIT` | 40 | Categories or single clues per day (UTC) |
 
-Each category uses at most five web searches ($0.01 each), plus two when a clue is rewritten. Final and single clues use at most two, plus two. The page shows an estimate of what the game has cost. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
+Web searches ($0.01 each) are the biggest cost, so only uncertain clues use them: at most three per category, plus one when a clue is rewritten. Final and single clues use at most one, plus one. The server log shows the searches and estimated cost of each category. The page shows an estimate of what the game has cost. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
 
 ## Room lifetime
 

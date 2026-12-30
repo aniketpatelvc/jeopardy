@@ -1,7 +1,8 @@
 /*
  * AI clue writing in two passes, so the model never marks its own homework:
  *  1. Write: one Claude call writes the clues with their answers.
- *  2. Check: a separate call sees only the clues, solves them with web search, and its answers are compared.
+ *  2. Check: a separate call sees only the clues and solves them, first from memory, then with web search for the ones it
+ *     is not certain of. Its answers are compared. A search costs a cent, far more than the tokens, so it comes last.
  * A clue that fails is rewritten and checked once more, then left as 'needs_review' for the host.
  *
  * `ask(params)` sends one Messages API request and resolves with the response. Tests pass a fake.
@@ -10,8 +11,8 @@ const DEFAULT_MODEL = 'claude-sonnet-5-6';
 // The check reads long web pages, which is most of the cost, so it runs on a model at a twentieth of the price
 const DEFAULT_CHECK_MODEL = 'claude-haiku-5-5';
 const CLUES_PER_CATEGORY = 5;
-const MAX_SEARCHES = 5; // First check of a category
-const RECHECK_SEARCHES = 2; // For one clue: Final, a single replacement, or whatever was rewritten
+const MAX_SEARCHES = 3; // First check of a category, and never more than one per uncertain clue
+const RECHECK_SEARCHES = 1; // For one clue: Final, a single replacement, or whatever was rewritten
 const MAX_PAUSES = 4;
 
 const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -25,6 +26,15 @@ const SOLVE_SCHEMA = object({
     source_url: STRING,
     other_answers: list(STRING),
     could_change: { type: 'boolean' }
+  }))
+});
+const RECALL_SCHEMA = object({
+  results: list(object({
+    number: { type: 'integer' },
+    answer: STRING,
+    other_answers: list(STRING),
+    could_change: { type: 'boolean' },
+    sure: { type: 'boolean' }
   }))
 });
 const COMPARE_SCHEMA = object({ results: list(object({ number: { type: 'integer' }, same: { type: 'boolean' } })) });
@@ -144,13 +154,14 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
     return written;
   }
 
-  /** Solve clues without the intended answers. The request is built from clue text alone. */
+  /** Solve clues without the intended answers. The request is built from clue text alone. No searches means from memory. */
   async function solve(item, clues, searches) {
     const personal = item.personal;
     const system = [
       'You are fact-checking a trivia game. Solve each clue on its own. You are not given the intended answers.',
       personal
         ? 'Use ONLY the facts below. If they do not settle a clue, leave its answer empty. Set source_url to an empty string.'
+        : !searches ? 'Answer from memory. sure: true only if you are certain of the answer and certain that every detail in the clue is correct. When in any doubt, it is false.'
         : `Search the web to confirm your answers. You have at most ${searches} searches for all the clues, so make each one count. Set source_url to the page from your search results that best supports the answer, copied exactly, or an empty string if none does. Never use a URL that was not in your results.`,
       'other_answers: different answers that fit the clue just as well. Do not list other names or spellings of the same answer. Leave it empty when only one answer fits.',
       'could_change: true if the correct answer could become different in the future and the clue gives no date.',
@@ -162,7 +173,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       ...(personal && { facts: item.facts }),
       clues: clues.map((clue, i) => ({ number: i + 1, clue }))
     }, null, 1);
-    const params = request(checkModel, 'medium', system, content, SOLVE_SCHEMA, personal ? {} : {
+    const params = request(checkModel, 'medium', system, content, personal || searches ? SOLVE_SCHEMA : RECALL_SCHEMA, personal || !searches ? {} : {
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: searches }]
     });
     const urls = new Map();
@@ -196,6 +207,20 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
 
   /** One finding per clue: { problem: string | null, source: string | null }. */
   async function check(item, clues, searches) {
+    const findings = Array(clues.length).fill(null);
+    if (!item.personal) {
+      const recalled = await solve(item, clues.map(c => c.clue), 0);
+      const certain = clues.map((c, i) => ({ ...c, i, result: recalled[i] }))
+        .filter(({ result: r }) => r?.sure && answerKey(r.answer) && !r.other_answers.length && !r.could_change);
+      const agreed = await compare(certain.map(c => ({ clue: c.clue, intended: c.answer, solved: c.result.answer })));
+      certain.forEach(({ i }, n) => { if (agreed[n]) findings[i] = { problem: null, source: null }; });
+    }
+    const open = clues.filter((_, i) => !findings[i]);
+    const looked = open.length ? await lookUp(item, open, Math.min(searches, open.length)) : [];
+    return findings.map(finding => finding ?? looked.shift());
+  }
+
+  async function lookUp(item, clues, searches) {
     const solved = await solve(item, clues.map(c => c.clue), searches);
     const same = await compare(clues.map((c, i) => ({ clue: c.clue, intended: c.answer, solved: solved[i]?.answer ?? '' })));
     return clues.map((_, i) => {
