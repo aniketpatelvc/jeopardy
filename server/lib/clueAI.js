@@ -84,6 +84,15 @@ function foundUrls(content) {
   return urls;
 }
 
+/** Judged against people who know the category, because a "hard" clue on a niche subject is otherwise its best-known fact. */
+const LEVELS = {
+  Easy: 'most adults would get it, even if the subject is not their thing.',
+  Medium: 'someone with a casual interest in the subject would get most of these.',
+  Hard: 'a casual fan should miss most of these, and a keen fan should have to think. Skip the main characters, best-known titles and first facts anyone learns.',
+  'Extra hard': 'a devoted fan or expert should miss about half of these. Use minor characters, lesser-known works, exact names, places and behind-the-scenes facts, and nothing from the opening of an encyclopedia article.'
+};
+const HARD = new Set(['Hard', 'Extra hard']);
+
 function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHECK_MODEL, today = () => new Date().toISOString().slice(0, 10) }) {
   const request = (useModel, effort, system, content, schema, extra = {}) => ({
     model: useModel,
@@ -103,7 +112,12 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
         ? 'This is a personal category. Use ONLY the facts the host typed. Never add, guess or embellish a detail, and never use outside knowledge about these people.'
         : 'Use well-documented facts you are certain of, that a web search can confirm. Avoid facts that change over time (records, office holders, populations, "current" or "latest" anything). If you must use one, put the date in the clue.',
       'Follow the host\'s category prompt.',
-      'The difficulty sets the level of the whole category: Easy is common knowledge most adults have, Medium takes some general knowledge, Hard needs real knowledge of the subject. Order the clues within that level.'
+      ...(personal
+        ? [`The difficulty is ${item.difficulty}: pick and word the host's facts to match.`]
+        : [
+            `The difficulty is ${item.difficulty}: ${LEVELS[item.difficulty] ?? LEVELS.Medium} It is the level of every clue, the first one included. Order the clues within it.`,
+            ...(HARD.has(item.difficulty) ? ['Make a clue hard through what it asks, never through vague or tricky wording. Leave out the famous detail that would let someone guess, but keep enough for exactly one answer, on a fact that a web search can confirm.'] : [])
+          ])
     ].join('\n');
     const order = item.final
       ? 'Write 1 Final Jeopardy clue: harder than a normal clue, but solvable by reasoning from its hints.'
@@ -265,4 +279,4 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
   return { generate };
 }
 
-module.exports = { createClueWriter, ClueError, answerKey, givesAwayAnswer, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY, MAX_SEARCHES, RECHECK_SEARCHES };
+module.exports = { DIFFICULTIES: Object.keys(LEVELS), createClueWriter, ClueError, answerKey, givesAwayAnswer, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY, MAX_SEARCHES, RECHECK_SEARCHES };

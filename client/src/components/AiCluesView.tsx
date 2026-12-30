@@ -161,7 +161,7 @@ function CategoryTile({ row, title, values, target, progress, running, onChange,
   const written = hasClues(row);
   const level = (
     <ToggleGroup type="single" className="flex w-full" value={row.difficulty} aria-label={`${title} difficulty`} disabled={busy} onValueChange={(difficulty) => difficulty && onChange({ difficulty })}>
-      {DIFFICULTIES.map((d) => <ToggleGroupItem key={d} value={d} className="min-w-0 border-transparent bg-board-cell px-2 text-base text-studio-200 not-first:ml-1 first:rounded-none last:rounded-none data-[state=on]:border-white data-[state=on]:bg-board-cell data-[state=on]:text-white">{d}</ToggleGroupItem>)}
+      {DIFFICULTIES.map((d) => <ToggleGroupItem key={d} value={d} className="min-w-0 border-transparent bg-board-cell px-1 text-base leading-none text-studio-200 not-first:ml-1 first:rounded-none last:rounded-none data-[state=on]:border-white data-[state=on]:bg-board-cell data-[state=on]:text-white">{d}</ToggleGroupItem>)}
     </ToggleGroup>
   );
   const note = busy

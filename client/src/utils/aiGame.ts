@@ -24,7 +24,7 @@ export interface AiRow {
   entry?: string; // The archived copy these clues are saved under
 }
 
-export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Extra hard'];
 
 /** A job running on the server. Kept in the draft, so a reload picks it up again. */
 export interface AiJob {

@@ -5,7 +5,7 @@
 const { randomUUID } = require('node:crypto');
 const express = require('express');
 const Anthropic = require('@anthropic-ai/sdk');
-const { createClueWriter, ClueError, answerKey, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY } = require('../lib/clueAI');
+const { DIFFICULTIES, createClueWriter, ClueError, answerKey, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY } = require('../lib/clueAI');
 const { requireHost } = require('../lib/hostAuth');
 
 const MAX_ITEMS = 13; // 12 categories and Final
@@ -33,8 +33,6 @@ function askClaude(params) {
 }
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-
-const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
 /** Read a request body into clean items, or return { error }. */
 function readRequest(body) {

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createClueWriter, answerKey, givesAwayAnswer, costOf, MAX_SEARCHES, RECHECK_SEARCHES } = require('./clueAI');
+const { DIFFICULTIES, createClueWriter, answerKey, givesAwayAnswer, costOf, MAX_SEARCHES, RECHECK_SEARCHES } = require('./clueAI');
 const { fakeClaude, reply } = require('./fakeClaude');
 
 const category = { id: 'c1', name: 'Rivers', prompt: 'easy', difficulty: 'Hard', personal: false, final: false };
@@ -167,4 +167,17 @@ test('cost adds up tokens and searches at each model\'s price', () => {
   assert.equal(costOf({ model: 'claude-haiku-5-5', usage }).toFixed(4), '0.0560');
   assert.equal(costOf({ model: 'claude-sonnet-5-6', usage: { input_tokens: 1000, output_tokens: 2000 } }).toFixed(4), '0.0220');
   assert.equal(costOf({}), 0);
+});
+
+test('each difficulty gives the writer its own bar', async () => {
+  const system = async (difficulty, extra) => {
+    const claude = fakeClaude({ write: [five] });
+    await createClueWriter({ ask: claude.ask }).generate({ ...category, difficulty, ...extra });
+    return JSON.stringify(claude.calls[0].system);
+  };
+  const briefs = await Promise.all(DIFFICULTIES.map(d => system(d)));
+  assert.equal(new Set(briefs).size, 4);
+  assert.match(briefs[3], /The difficulty is Extra hard: a devoted fan/);
+  assert.deepEqual(briefs.map(b => /famous detail/.test(b)), [false, false, true, true]);
+  assert.doesNotMatch(await system('Extra hard', { personal: true, facts: 'Biscuit was our dog.' }), /web search|minor characters/, 'family facts stay the only source');
 });
