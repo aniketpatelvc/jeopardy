@@ -30,16 +30,19 @@ export function StartView() {
         <div className="mx-auto max-w-md space-y-3 text-center">
           <h2 className="font-display text-3xl uppercase leading-none text-gold-bright text-shadow-hard">No game loaded</h2>
           <p className="text-base leading-snug text-muted-foreground">
-            Pick a game from the library to host it, or start a sample round to try the buzzers.{' '}
+            Write a new game with AI, pick one from the library, or start a sample round to try the buzzers.{' '}
             {g.phonesOnly ? 'The players’ phones are waiting for you.' : 'The audience board is waiting for you.'}
           </p>
         </div>
       </Body>
       <ActionBar>
         <Button asChild size="xl" className="w-full">
+          <Link to={`${root}/ai-clues`}>Write a new game</Link>
+        </Button>
+        <Button asChild variant="outline" className="w-full">
           <Link to={`${root}/seasons`}>Browse games</Link>
         </Button>
-        <Button variant="outline" className="w-full" onClick={startJeopardy}>
+        <Button variant="ghost" className="w-full" onClick={startJeopardy}>
           Start a sample Jeopardy round
         </Button>
       </ActionBar>

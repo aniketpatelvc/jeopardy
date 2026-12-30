@@ -29,7 +29,7 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL Vite prints. Th
 
 ## Host or join a room
 
-Choose **Host a game**. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show the board**.
+Choose **Host a new game** to [write one with AI](#write-clues-with-ai) and open its room, or **Empty room** to let players join first. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show the board**.
 
 **Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. The screenshot shows an example address.
 
@@ -42,7 +42,7 @@ Choose **Host a game**. Every new room gets its own four-digit code, including a
 
 ## Play without a TV
 
-No screen to cast, or everyone on a video call? Choose **Phones only** under **How you play** when you host (or preview a game from the library), instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
+No screen to cast, or everyone on a video call? Choose **Phones only** when you host a new game (or preview a game from the library), instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
 
 - **Picking a clue:** the real board, six categories across and five rows down, readable from 320px wide. Tap a category name to read it in full. **Show scores on phones** adds a standings strip; your own score is always in the header.
 - **Reading and buzzing:** the clue in the board's type, with its image. Audio and video start with a tap on each phone. A small buzzer sits under the clue and stays there once the buzzers open.
@@ -53,7 +53,7 @@ The host opens every clue by default. Turn on **Let the player in control pick**
 
 ## Play a round
 
-From the host screen, **Browse games** to select a season and game without losing your players. Loading from the home page library instead creates a new room. To try the buzzers without choosing a game, start a sample round.
+From the host screen, **Write a new game**, or **Browse games** to select a season and game without losing your players. Loading from the home page library instead creates a new room. To try the buzzers without choosing a game, start a sample round.
 
 ![Audience board with played clues cleared, scores and who picks next](screens/board.png)
 
@@ -71,9 +71,9 @@ On a large screen the host can read ahead, see the answers and manage scores bes
 
 ### Write clues with AI
 
-Open **Editor → Write with AI**, name 6 or 12 categories plus Final, then choose **Generate all**. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Use this game** opens once nothing is left to review. Categories marked personal use only the facts you type and are never searched.
+Choose **Host a new game** on home, or **Write a new game** in a room. Name 6 or 12 categories plus Final, then choose **Write**. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. It saves the game and loads it into the room. Categories marked personal use only the facts you type and are never searched.
 
-The draft stays in that browser. If your host clears its disk on restart, use **Download**, and **Import** in the Editor to bring a game back.
+Every category you write is kept under **Past categories** in that browser. Reuse one for free with **Use a past one**; new clues also avoid the 200 most recent answers. Browsers can clear this data, so use **Back up** and **Restore**. If your host clears its disk on restart, use **Download**, and **Import** in the Editor to bring a game back.
 
 | Server setting | Default | Meaning |
 | --- | --- | --- |

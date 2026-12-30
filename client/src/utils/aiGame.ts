@@ -19,6 +19,7 @@ export interface AiRow {
   clues: AiClue[];
   error: string | null;
   note: string | null;
+  entry?: string; // The archived copy these clues are saved under
 }
 
 export interface AiSettings {
@@ -41,6 +42,7 @@ export interface AiDraft {
   rows: AiRow[];
   job: AiJob | null;
   cost?: number; // Estimated dollars spent on this draft
+  phonesOnly?: boolean; // How the room will be played
 }
 
 export interface AiJobItem {
@@ -71,7 +73,10 @@ export const newDraft = (): AiDraft => ({
 export function parseDraft(json: string | null): AiDraft {
   try {
     const draft = JSON.parse(json ?? '');
-    if (draft?.version === 1 && Array.isArray(draft.rows) && draft.rows.length === 13 && draft.settings) return draft;
+    if (draft?.version === 1 && Array.isArray(draft.rows) && draft.rows.length === 13 && draft.settings) {
+      // Clues written before the archive existed get an entry too, so they are archived like the rest
+      return { ...draft, rows: draft.rows.map((row: AiRow) => (!row.entry && hasClues(row) ? { ...row, entry: `draft-${Date.now()}:${row.id}` } : row)) };
+    }
   } catch {
     // No draft yet, or not one this version can read
   }
@@ -96,14 +101,14 @@ export function openWork(draft: AiDraft) {
 }
 
 /** The request for some rows, or for one clue of a row (slot counts from 1). */
-export function jobRequest(draft: AiDraft, targets: AiJob['targets']) {
+export function jobRequest(draft: AiDraft, targets: AiJob['targets'], past: string[] = []) {
   const rows = activeRows(draft);
   const whole = new Set(targets.filter((t) => !t.slot).map((t) => t.row));
   return {
     settings: draft.settings,
     // Answers to stay clear of. Clues being replaced count too, so they do not come straight back, except in a personal
     // category, which only has the host's few facts to draw on.
-    used: rows.filter((row) => !(row.personal && whole.has(row.id))).flatMap((row) => row.clues.map((clue) => clue.answer)),
+    used: [...new Set([...rows.filter((row) => !(row.personal && whole.has(row.id))).flatMap((row) => row.clues.map((clue) => clue.answer)), ...past])],
     items: targets.map(({ row: id, slot }) => {
       const row = rows.find((r) => r.id === id)!;
       return {
@@ -145,6 +150,8 @@ export function applyJob(draft: AiDraft, jobId: string, items: AiJobItem[]): AiD
         clues: target.slot && row.id !== FINAL ? row.clues.map((clue, i) => (i === target.slot! - 1 ? clues[0] : clue)) : clues,
         error: null,
         note: item.note ?? null,
+        // A rewritten category is a new one: the version it replaces stays in the archive
+        ...(!target.slot && { entry: `${jobId}:${row.id}` }),
       }));
     } else return true;
     next = { ...next, cost: (next.cost ?? 0) + (item.cost ?? 0) };
@@ -197,11 +204,13 @@ export function buildGame(draft: AiDraft, random: () => number = Math.random, no
 
 export const hasDoubleJeopardy = (game: object) => Object.keys(game).some((key) => /^(category|clue)_DJ_/.test(key));
 
-export function downloadGame(game: { id: string }) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(game, null, 2)], { type: 'application/json' }));
+export const downloadGame = (game: { id: string }) => downloadJson(game, `jeopardy_game_${game.id}.json`);
+
+export function downloadJson(data: unknown, name: string) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `jeopardy_game_${game.id}.json`;
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

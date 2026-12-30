@@ -268,6 +268,9 @@ Pill with a 1px border, label type 13px, always a word (Connected, Waiting, Lock
 ### Board (signature)
 Square studio-600 cells on grout, gold value centred, played cells blank. Nothing about scores is on the board by default; an optional thin bar names the player in control (the round's first picker, then the last correct answerer; a Daily Double player keeps control), and never shows a score. Daily Double has a rotating sunburst behind a pulsing two-line headline; both stop under reduced motion. While a player is answering, a gold bar under the clue names them.
 
+### New game (signature)
+The AI page is a board being filled in. Each category is a block of cells on grout: its name in the category face, typed straight into the header cell, over five value cells. Values are dim until written, then gold and tappable; a clue to review carries a warning icon. Tapping a value opens the clue on the blue clue screen, with the answer and its status below. One 72px action is pinned at the bottom and changes with the work: Write, Review, Play. Home uses the same cells for its title, join and host blocks.
+
 ### Host control panel (signature)
 A score summary on top, clue and host-only answer in a card, one 72px primary action pinned at the bottom. Judging puts Incorrect and Correct side by side with the point value stated, Cancel buzz below as a ghost. Who buzzed first is the headline; later buzzers are summarised in one line, never listed in full.
 
