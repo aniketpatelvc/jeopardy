@@ -46,6 +46,8 @@ const sourceName = (url: string) => {
   }
 };
 
+const newJobId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
+
 type Step = 'screen' | 'game' | 'categories';
 const TITLES: Record<Step, string> = { screen: 'TV or phones?', game: 'How long?', categories: 'Your categories' };
 
@@ -179,7 +181,7 @@ function CategoryTile({ row, title, values, target, progress, running, onChange,
             disabled={busy}
             onChange={(e) => onChange({ name: e.target.value })}
             placeholder={title}
-            className="h-11 w-full rounded-md bg-transparent text-center font-display text-2xl uppercase leading-none tracking-[0.02em] text-white text-shadow-hard placeholder:text-studio-400"
+            className={cn('h-11 w-full rounded-md bg-transparent text-center font-display uppercase leading-none tracking-[0.02em] text-white text-shadow-hard placeholder:text-studio-400', row.name.length > 20 ? 'text-xl' : 'text-2xl')}
           />
           {note && <p role={busy ? 'status' : undefined} className="truncate pb-1 text-[0.9375rem] leading-tight text-studio-200">{note}</p>}
         </div>
@@ -358,7 +360,7 @@ export default function AiCluesView() {
     setError('');
     setStarting(true);
     try {
-      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(draft, targets, pastAnswers(archive)) });
+      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: { id: newJobId(), ...jobRequest(draft, targets, pastAnswers(archive)) } });
       setProgress([]);
       setDraft((d) => ({ ...targets.reduce((next, { row }) => patchRow(next, row, { error: null, note: null }), d), job: { id, targets } }));
       setStatus((s) => s && { ...s, left });
@@ -409,7 +411,7 @@ export default function AiCluesView() {
   const written = rows.length - unwritten.length;
   // One button at a time: write, then review, then play
   const bar = running
-    ? { note: `${written} of ${rows.length} written. You can lock your phone; the writing carries on.`, button: <Button size="xl" className="w-full" loading>Writing…</Button> }
+    ? { note: starting ? 'Contacting the server. If it was asleep, this takes up to a minute.' : `${written} of ${rows.length} written. You can lock your phone; the writing carries on.`, button: <Button size="xl" className="w-full" loading>Writing…</Button> }
     : unwritten.length
       ? {
           note: unnamed

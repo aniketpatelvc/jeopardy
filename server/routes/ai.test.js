@@ -119,3 +119,15 @@ test('the model comes from a setting, and a missing key or a bad request is refu
   assert.equal((await keyless.call('GET', '/api/ai/status')).body.ready, false);
   assert.equal((await keyless.call('POST', '/api/ai/jobs', { body: { items: [item('a')] } })).status, 503);
 });
+
+test('a request sent again after a lost connection gets the same job, and is not counted twice', async t => {
+  const claude = fakeClaude({ write: [clues('A')] });
+  const { call, finish } = await setup(t, { ask: claude.ask, env: { DAILY_GENERATION_LIMIT: '1' } });
+  const body = { id: 'a1b2c3d4e5f60718', items: [item('a')] };
+  const first = await call('POST', '/api/ai/jobs', { body });
+  const again = await call('POST', '/api/ai/jobs', { body });
+  assert.deepEqual([first.status, again.status, first.body.id, again.body.id], [202, 202, body.id, body.id]);
+  assert.equal(again.body.left, 0);
+  assert.equal((await finish(body.id)).items[0].status, 'done');
+  assert.equal(claude.solves().length, 1);
+});
