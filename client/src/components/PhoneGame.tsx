@@ -2,6 +2,8 @@ import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Signature } from './jeopardy/signature';
+import { SignName } from './SignName';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
 import type { Player } from '../types';
@@ -41,12 +43,13 @@ function Lobby({ me }: { me: Player }) {
         </h3>
         <ul className="flex flex-wrap gap-2">
           {online.map((p) => (
-            <li key={p.id} className={cn('max-w-full rounded-full border px-3 py-1 font-ui text-base font-bold uppercase leading-tight tracking-[0.04em] [overflow-wrap:anywhere]', p.id === me.id && 'border-gold-bright text-gold-bright')}>
-              {p.name}
+            <li key={p.id} className={cn('max-w-full bg-podium border px-3 py-1 font-ui text-base font-bold uppercase leading-tight tracking-[0.04em] [overflow-wrap:anywhere]', p.id === me.id && 'border-gold-bright text-gold-bright')}>
+              <Signature id={p.id} name={p.name} className="h-10 w-24">{p.name}</Signature>
             </li>
           ))}
         </ul>
       </section>
+      <SignName me={me} />
     </Centered>
   );
 }

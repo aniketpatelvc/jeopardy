@@ -1,6 +1,6 @@
 # Jeopardy! Practice Game
 
-Host a practice game from [J! Archive](https://www.j-archive.com/) or write your own. Run multiple games on one server, each with a four-digit code, a private host screen, a shared audience board and phone buzzers.
+Name some categories, let AI write and check the clues, and play. Run multiple games on one server, each with a four-digit code, a private host screen, a shared audience board and phone buzzers.
 
 | Join or host | Judge a response | Buzz in |
 | --- | --- | --- |
@@ -25,24 +25,24 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL Vite prints. Th
 
 **Docker:** Run `docker compose up -d` or `docker build -t jeopardy .` followed by `docker run -p 3000:3000 jeopardy`. Open [http://localhost:3000/](http://localhost:3000/). See the [Docker guide](DOCKER.md) for configuration and storage.
 
-**Tests:** Run `npm test` at the root after `npm ci`, with Git installed. The Node test runner starts temporary local servers for real Socket.IO gameplay and room checks. Media tests use a local archive fixture, version tests use a disposable Git repository, AI tests use fake replies that cost nothing, and wake lock tests mock the browser API. Neither the frontend nor a running game server is required.
+**Tests:** Run `npm test` at the root after `npm ci`, with Git installed. The Node test runner starts temporary local servers for real Socket.IO gameplay and room checks. Version tests use a disposable Git repository, AI tests use fake replies that cost nothing, and wake lock tests mock the browser API. Neither the frontend nor a running game server is required.
 
 ## Host or join a room
 
-Choose **Host a new game** to [write one with AI](#write-clues-with-ai) and open its room, or **Empty room** to let players join first. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show the board**.
+Choose **Host a new game**, name your categories, tap **Write my game**, then **Play this game**. The room opens on its code, ready for players. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show on a TV**.
 
-**Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. The screenshot shows an example address.
+**Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. They can also draw it with a finger, and the drawing shows on their podium; the host always sees the typed name, and can remove a drawing under **Edit** in the scores. The screenshot shows an example address.
 
 ![Board lobby with a QR code and three connected players](screens/lobby.png)
 
-- On HTTPS or localhost, the visible player and host rooms request a screen wake lock. The host keeps it while browsing, previewing, or editing games in the room. The audience board, standalone library, and multiplayer lab do not request it. The browser or device can still deny the request, for example in battery saver mode.
+- On HTTPS or localhost, the visible player and host rooms request a screen wake lock. The host keeps it while making a new game in the room. The audience board and multiplayer lab do not request it. The browser or device can still deny the request, for example in battery saver mode.
 - **Invite** shows the QR and **Lock game**. Players can join mid-game until locked. A returning player on their original browser can reconnect even when locked. When unlocked, players can also claim disconnected seats by name. Use separate browser profiles or devices for different players in the same room.
-- The code is not a host credential. The browser remembers a private host key per room. Reopen the same host URL in that browser, or use **Invite → Add another host device** to share a private link with a trusted co-host. Never project this link. Only hosts receive clue responses, and players and the board are sent a clue's text and media only while it is open, so nobody can read ahead or spot the Daily Doubles from their device. In Final Jeopardy, nobody but the host gets another player's wager or response until the reveal reaches it. The separate game library and editor are still public; use a trusted network.
+- The code is not a host credential. The browser remembers a private host key per room. Reopen the same host URL in that browser, or use **Invite → Add another host device** to share a private link with a trusted co-host. Never project this link. Only hosts receive clue responses, and players and the board are sent a clue's text and media only while it is open, so nobody can read ahead or spot the Daily Doubles from their device. In Final Jeopardy, nobody but the host gets another player's wager or response until the reveal reaches it.
 - Set `PUBLIC_URL` on the server to the site's full HTTP(S) base URL for QR links. Otherwise links use the current site, replacing localhost with a detected private IPv4 address and keeping the frontend port. For phones, use the same Wi-Fi and allow access to that port. On a machine with several network adapters, set `PUBLIC_URL` explicitly if detection picks the wrong one. Never expose Vite to the public internet.
 
 ## Play without a TV
 
-No screen to cast, or everyone on a video call? Choose **Phones only** when you host a new game (or preview a game from the library), instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
+No screen to cast, or everyone on a video call? Choose **Phones only** in the new game's settings, instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
 
 - **Picking a clue:** the real board, six categories across and five rows down, readable from 320px wide. Tap a category name to read it in full. **Show scores on phones** adds a standings strip; your own score is always in the header.
 - **Reading and buzzing:** the clue in the board's type, with its image. Audio and video start with a tap on each phone. A small buzzer sits under the clue and stays there once the buzzers open.
@@ -53,7 +53,7 @@ The host opens every clue by default. Turn on **Let the player in control pick**
 
 ## Play a round
 
-From the host screen, **Write a new game**, or **Browse games** to select a season and game without losing your players. Loading from the home page library instead creates a new room. To try the buzzers without choosing a game, start a sample round.
+To play again with the same players, choose **New game** from the host menu. To try the buzzers without making a game, open `/#/host` and choose **Try sample clues**.
 
 ![Audience board with played clues cleared, scores and who picks next](screens/board.png)
 
@@ -65,31 +65,25 @@ On a large screen the host can read ahead, see the answers and manage scores bes
 
 ![Desktop host with six categories, individual clues and scores](screens/host-desktop.png)
 
-**Custom games:** Open **Editor** from home to write clues and responses, mark Daily Doubles and save the game. **Import** and **Export** use JSON files. To edit a saved game, open **Browse games → Custom Games**.
-
-**Saving needs a passcode:** Set `HOST_PASSCODE` on the server to save or delete games. Until it is set, both are refused.
-
 ### Write clues with AI
 
-Choose **Host a new game** on home, or **Write a new game** in a room. Name 6 or 12 categories plus Final, then choose **Write**. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. It saves the game and loads it into the room. Categories marked personal use only the facts you type and are never searched.
+Name 6 or 12 categories plus Final. Any left blank get a surprise. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. Categories marked **About us** use only the facts you type and are never searched.
 
-Every category you write is kept under **Past categories** in that browser. Reuse one for free with **Use a past one**; new clues also avoid the 200 most recent answers. Browsers can clear this data, so use **Back up** and **Restore**. If your host clears its disk on restart, use **Download**, and **Import** in the Editor to bring a game back.
+Every category you write is kept under **Past categories** in that browser. Reuse one for free with **Use a past one**; new clues also avoid the 200 most recent answers. Browsers can clear this data, so use **Back up** and **Restore**. The server keeps no games.
 
 | Server setting | Default | Meaning |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Your Claude API key. Only the server reads it. |
-| `HOST_PASSCODE` | none | Needed to generate, save and delete. Use a long one. |
+| `HOST_PASSCODE` | none | Needed to write clues. Use a long one. |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | Writes the clues. Sonnet or Haiku only; anything else is ignored. |
 | `CLAUDE_CHECK_MODEL` | `claude-haiku-5-5` | Checks the answers. Same rule. |
 | `DAILY_GENERATION_LIMIT` | 40 | Categories or single clues per day (UTC) |
 
 Each category uses at most five web searches ($0.01 each), plus two when a clue is rewritten. Final and single clues use at most two, plus two. The page shows an estimate of what the game has cost. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
 
-**Clue media:** The server proxies `/media/` requests to J! Archive over HTTPS. Some games link to files that the archive no longer serves. Those files will still return 404.
-
 ## Room lifetime
 
-Rooms live in a single server process. **A server restart ends all rooms**; custom game files remain on disk. When the last host leaves, the other screens show a countdown. A host returning within 30 minutes cancels it. The following server environment variables accept positive integers:
+Rooms live in a single server process. **A server restart ends all rooms.** When the last host leaves, the other screens show a countdown. A host returning within 30 minutes cancels it. The following server environment variables accept positive integers:
 
 | Setting | Default | Meaning |
 | --- | ---: | --- |
@@ -127,7 +121,7 @@ To release, tag the intended commit and push that tag, for example `git tag v2.1
 
 ## Credits
 
-This project began as a fork of [theGrue/jeopardy](https://github.com/theGrue/jeopardy), theGrue's original AngularJS player for J! Archive games. The app has since been rebuilt. [J! Archive](https://www.j-archive.com/) supplies the game data.
+This project began as a fork of [theGrue/jeopardy](https://github.com/theGrue/jeopardy), theGrue's original AngularJS player. The app has since been rebuilt.
 
 ## Disclaimer
 

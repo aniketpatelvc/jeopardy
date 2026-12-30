@@ -95,13 +95,6 @@ docker buildx build \
 docker run -p 3000:3000 jeopardy:latest
 ```
 
-### With Custom Games Persistence
-```bash
-docker run -p 3000:3000 \
-  -v $(pwd)/games:/usr/src/app/games \
-  jeopardy:latest
-```
-
 ### With Environment Variables
 ```bash
 docker run -p 3000:3000 \
@@ -161,7 +154,7 @@ Routes (hash-based):
 - Board View: http://localhost:3000/#/board
 - Player View: http://localhost:3000/#/play
 - Host View: http://localhost:3000/#/host
-- Game Browser: http://localhost:3000/#/seasons
+- New game: http://localhost:3000/#/ai-clues
 
 The [multiplayer lab](README.md#rehearse-a-multiplayer-game) is excluded by default. For a private test image with `/#/lab`, build with `docker build --build-arg VITE_ENABLE_LAB=true -t jeopardy:lab .`. This is a frontend build argument, not a `docker run` setting.
 
@@ -179,13 +172,6 @@ The [multiplayer lab](README.md#rehearse-a-multiplayer-game) is excluded by defa
 - `jeopardy:feature-xyz-latest` - Latest on feature branch
 
 ## Volume Mounts
-
-### Custom Games Persistence
-```yaml
-volumes:
-  - ./games:/usr/src/app/games
-```
-Persists custom game files outside container.
 
 ### Development Source Code
 ```yaml
@@ -247,13 +233,6 @@ lsof -i :3000
 docker run -p 8080:3000 jeopardy:latest
 ```
 
-### Permission Issues
-```bash
-# Container runs as UID 1001
-# Ensure games/ directory has proper permissions
-chmod -R 755 games/
-```
-
 ### Build Failures
 ```bash
 # Clear build cache
@@ -299,7 +278,6 @@ Compare with previous version: ~450MB
 3. **Scan images**: Use `docker scan jeopardy:latest`
 4. **Update regularly**: Rebuild images when base image updates
 5. **Use docker-compose**: Easier management than raw docker commands
-6. **Persist data**: Mount `./games` volume for custom games
 
 ## Additional Commands
 
@@ -345,7 +323,6 @@ For production deployment, consider:
 3. **Logging**: Configure log drivers
 4. **Monitoring**: Use health checks with orchestration platform
 5. **Updates**: Use CI/CD to deploy new versions automatically
-6. **Backup**: Regularly backup `./games` directory
 
 Example nginx config:
 ```nginx

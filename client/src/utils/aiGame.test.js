@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeRows, applyJob, buildGame, dropJob, hasDoubleJeopardy, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow } from './aiGame.ts';
-import { convertLegacyGame } from './legacyGameConverter.ts';
+import { activeRows, applyJob, buildGame, dropJob, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow } from './aiGame.ts';
+import { fillBlanks, IDEAS } from './ideas.ts';
 
 const clue = (text, status = 'verified') => ({ clue: text, answer: `${text} answer`, source: null, status, reason: null });
 
@@ -29,31 +29,39 @@ test('a game cannot be used while a clue is missing or needs review', () => {
   assert.equal(openWork({ ...six, categories: 12 }).ready, false);
 });
 
-test('approved clues become a game the app loads, with Final Jeopardy', () => {
-  for (const [size, rounds] of [[6, { j: 6, dj: 0, fj: 1 }], [12, { j: 6, dj: 6, fj: 1 }]]) {
-    const game = buildGame(filledDraft(size), Math.random, 5);
-    assert.equal(game.id, 'custom_5');
-    assert.equal(hasDoubleJeopardy(game), size === 12);
-    const loaded = convertLegacyGame(game);
-    for (const [prefix, count] of Object.entries(rounds)) assert.equal(loaded.filter(c => c.id.startsWith(`${prefix}-`)).length, count);
-    const final = loaded.at(-1);
-    assert.equal(final.title, 'Name final');
-    assert.equal(final.clues[0].question, 'final-1');
-    assert.equal(final.clues[0].answer, 'final-1 answer');
-    assert.equal(loaded[1].clues[2].question, 'c2-3');
-    const doubles = prefix => loaded.filter(c => c.id.startsWith(prefix)).map(c => c.clues.filter(k => k.isDailyDouble).length);
-    assert.equal(doubles('j-').reduce((a, b) => a + b, 0), 1);
-    if (size === 12) assert.deepEqual(doubles('dj-').sort(), [0, 0, 0, 0, 1, 1]);
+test('approved clues become the rounds a room loads', () => {
+  const doubles = round => round.map(c => c.clues.filter(k => k.isDailyDouble).length).sort().join('');
+  for (const size of [6, 12]) {
+    const { id, title, rounds } = buildGame(filledDraft(size), Math.random, 5);
+    assert.deepEqual([id, title], ['custom_5', 'Test night']);
+    assert.equal(rounds.JEOPARDY.length, 6);
+    assert.equal(doubles(rounds.JEOPARDY), '000001');
+    assert.deepEqual(rounds.JEOPARDY[1].clues.map(c => c.value), [200, 400, 600, 800, 1000]);
+    assert.equal(rounds.JEOPARDY[1].clues[2].question, 'c2-3');
+    assert.equal(rounds.DOUBLE_JEOPARDY.length, size - 6);
+    if (size === 12) {
+      assert.equal(doubles(rounds.DOUBLE_JEOPARDY), '000011');
+      assert.equal(rounds.DOUBLE_JEOPARDY[0].title, 'Name c7');
+      assert.equal(rounds.DOUBLE_JEOPARDY[0].clues[4].value, 2000);
+    }
+    const [final] = rounds.FINAL_JEOPARDY;
+    assert.deepEqual([final.title, final.clues.length, final.clues[0].answer], ['Name final', 1, 'final-1 answer']);
+    const all = Object.values(rounds).flat();
+    assert.equal(new Set(all.flatMap(c => [c.id, ...c.clues.map(k => k.id)])).size, size * 6 + 2);
+    assert.ok(all.flatMap(c => c.clues).filter(c => c.isDailyDouble).every(c => c.value >= 600));
   }
 });
 
-test('Final loads from both the editor and the J! Archive format', () => {
-  const load = game => convertLegacyGame({ id: 'x', game_title: 'x', category_FJ_1: { category_name: 'F' }, ...game })[0].clues[0].question;
-  const written = clue_text => ({ clue_text, correct_response: 'a' });
-  assert.equal(load({ clue_FJ_1_1: written('Editor') }), 'Editor');
-  assert.equal(load({ clue_FJ: written('Archive') }), 'Archive');
-  assert.equal(load({ clue_FJ: written('Archive'), clue_FJ_1_1: written('') }), 'Archive');
-  assert.equal(load({}), '[Missing clue]');
+test('blank categories are named for the host, without repeats', () => {
+  let draft = patchRow(newDraft(), 'c1', { name: 'world capitals' });
+  draft = patchRow(draft, 'c2', { personal: true });
+  const used = IDEAS.slice(0, 50);
+  const names = activeRows(fillBlanks(draft, used)).map(r => r.name);
+  assert.deepEqual(names.slice(0, 2), ['world capitals', '']);
+  assert.equal(new Set(names).size, 7);
+  assert.ok(names.slice(2).every(n => IDEAS.includes(n) && !used.includes(n)));
+  // Once every idea has been used they come round again
+  assert.ok(activeRows(fillBlanks({ ...newDraft(), categories: 12 }, IDEAS)).every(r => r.name));
 });
 
 test('finished rows arrive once, and a failure keeps what was there', () => {

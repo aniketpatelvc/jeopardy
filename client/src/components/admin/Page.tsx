@@ -1,10 +1,8 @@
 import * as React from 'react';
-import { Loader2Icon } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/** Shared shell for the browsing and editing screens: set-blue header on top, a scrolling page under it. */
+/** Shared shell for the new game page: set-blue header on top, a scrolling page under it. */
 export function Page({ title, subtitle, actions, footer, children }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-stage text-foreground">
@@ -21,39 +19,6 @@ export function Page({ title, subtitle, actions, footer, children }: { title: Re
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</div>
       </main>
       {footer}
-    </div>
-  );
-}
-
-export function LoadingState({ children }: { children: React.ReactNode }) {
-  return (
-    <div role="status" className="flex flex-col items-center gap-3 py-20 text-center text-base text-muted-foreground">
-      <Loader2Icon className="size-10 animate-spin text-gold-bright" aria-hidden />
-      <p>{children}</p>
-    </div>
-  );
-}
-
-export function ErrorState({ title, children, onRetry }: { title: string; children: React.ReactNode; onRetry?: () => void }) {
-  return (
-    <div role="alert" className="rounded-lg border border-bad/60 bg-incorrect/20 p-5">
-      <h2 className="font-display text-2xl uppercase leading-none text-bad">{title}</h2>
-      <p className="mt-2 text-base leading-snug [overflow-wrap:anywhere]">{children}</p>
-      {onRetry && (
-        <Button variant="outline" className="mt-4" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-    </div>
-  );
-}
-
-export function EmptyState({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border bg-card px-6 py-14 text-center">
-      <h2 className="font-display text-2xl uppercase leading-none text-gold-bright">{title}</h2>
-      {children && <p className="mx-auto mt-2 max-w-md text-base leading-snug text-muted-foreground">{children}</p>}
-      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }

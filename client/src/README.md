@@ -24,10 +24,10 @@ Modern React + TypeScript frontend for Jeopardy Pro with real-time Socket.IO int
 
 ## Application Routes
 
-- **`/#/`** - [Host or join a room](../../README.md#host-or-join-a-room), show the board, browse games or edit a custom game
+- **`/#/`** - [Host or join a room](../../README.md#host-or-join-a-room), show the board on a TV, or [make a new game](../../README.md#write-clues-with-ai) at `/#/ai-clues`
 - **`/#/board/CODE`** - Audience lobby with QR code, then the TV board
 - **`/#/play/CODE`** - Player sign-in and buzzer
-- **`/#/host/CODE`** - Host controls on an authorized device, with room-specific library and editor routes
+- **`/#/host/CODE`** - Host controls on an authorized device, with its own `ai-clues` route for the next game
 - **`/#/lab`** - Creates a [multiplayer lab](../../README.md#rehearse-a-multiplayer-game) room with isolated player sessions, bots, host and audience board (Vite dev server or builds with `VITE_ENABLE_LAB=true`)
 
 ## Socket.IO Integration
@@ -46,7 +46,7 @@ npm run preview    # Preview production build
 npm run typecheck  # tsc --noEmit
 ```
 
-To check the host wake lock across the library, preview, and editor, run `python client/tests/host_wake_lock.py VITE_URL` from the repository root with both dev servers running. Use Vite's localhost URL. This optional browser test needs Python Playwright and Chrome; it uses a real room and native wake lock but supplies local game fixtures.
+To check the host wake lock on the new game page, run `python client/tests/host_wake_lock.py VITE_URL` from the repository root with both dev servers running. Use Vite's localhost URL. This optional browser test needs Python Playwright and Chrome; it uses a real room and native wake lock.
 
 ## Design system
 

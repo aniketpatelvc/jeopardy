@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckIcon, ExternalLinkIcon, FlagIcon, LibraryIcon, LockIcon, MenuIcon, QrCodeIcon, UsersIcon, WifiIcon, WifiOffIcon } from 'lucide-react';
+import { CheckIcon, ExternalLinkIcon, FlagIcon, LockIcon, MenuIcon, QrCodeIcon, UsersIcon, WifiIcon, WifiOffIcon, SparklesIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -31,8 +31,8 @@ export function HostBar({ onMenu, onInvite, wide }: { onMenu: () => void; onInvi
         {wide && (
           <>
             <Button asChild variant="ghost">
-              <Link to={`${root}/seasons`}>
-                <LibraryIcon /> Browse games
+              <Link to={`${root}/ai-clues`}>
+                <SparklesIcon /> New game
               </Link>
             </Button>
             <Button asChild variant="ghost">

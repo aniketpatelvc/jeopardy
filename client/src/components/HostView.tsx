@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMedia';
@@ -22,6 +23,15 @@ const HostView: React.FC = () => {
   const wide = useMediaQuery('(min-width: 1024px)');
   const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = React.useState<SheetName>(null);
+
+  // A new room opens on its code, so players can join. Only once: a refresh goes to the game.
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  React.useEffect(() => {
+    if (!state?.invite) return;
+    setSheet('invite');
+    navigate('.', { replace: true, state: null });
+  }, [state, navigate]);
 
   const step = finalStep(g);
   const noGame = g.categories.length === 0 && g.phase !== GamePhase.GAME_OVER;

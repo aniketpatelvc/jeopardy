@@ -40,7 +40,6 @@ RUN npm ci --omit=dev && \
 
 # Copy backend source
 COPY server/ ./server/
-COPY games/ ./games/
 
 # Use the same Git metadata as the client without shipping a checkout.
 ARG VERSION

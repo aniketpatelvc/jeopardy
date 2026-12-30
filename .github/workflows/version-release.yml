@@ -47,7 +47,6 @@ jobs:
           mkdir -p release
           cp -r server release/
           node server/version.js > release/server/build-info.json
-          cp -r games release/
           cp package.json package-lock.json release/
           cp Dockerfile release/
           cp -r client/src/dist release/public

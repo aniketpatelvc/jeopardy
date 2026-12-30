@@ -1,3 +1,4 @@
+import { Signature } from './jeopardy/signature';
 import React from 'react';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
@@ -42,7 +43,7 @@ const BoardView: React.FC = () => {
             {online.length ? `${online.length} ${online.length === 1 ? 'player' : 'players'} connected` : 'Waiting for players'}
           </h2>
           {!!online.length && <ul className="flex flex-wrap justify-center gap-x-[3vw] overflow-y-auto text-[1.35em] font-bold">
-            {online.slice().reverse().map(p => <li className="[overflow-wrap:anywhere]" key={p.id}>{p.name}</li>)}
+            {online.slice().reverse().map(p => <li className="flex items-center [overflow-wrap:anywhere]" key={p.id}><Signature id={p.id} name={p.name} className="h-[2em] w-[5em] text-white">{p.name}</Signature></li>)}
           </ul>}
         </section>
       </main>

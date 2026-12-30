@@ -1,10 +1,11 @@
+import { SignatureContext } from '@/components/jeopardy/signature';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode, PropsWithChildren } from 'react';
 import { GameState, GamePhase, Category, GameRound } from '../types';
 import { io, Socket } from 'socket.io-client';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/hooks/useMedia';
-import { convertLegacyGame } from '../utils/legacyGameConverter';
+import type { BuiltGame } from '../utils/aiGame';
 import { nextRound } from '../utils/game';
 
 interface GameContextType {
@@ -16,7 +17,9 @@ interface GameContextType {
   noticeTone: 'error' | 'info';
   dismissNotice: () => void;
   // Player Actions
-  joinGame: (name: string) => void;
+  joinGame: (name: string, signature?: string) => void;
+  signName: (signature: string) => void; // The player's drawn name; empty clears it
+  clearSignature: (playerId: string) => void; // Host
   rejoinAs: (playerId: string) => void;
   buzz: (playerId: string) => void;
   submitWager: (playerId: string, amount: number) => void; // Final Jeopardy wager
@@ -41,7 +44,7 @@ interface GameContextType {
   setFinalRevealPhase: () => void;
   setDailyDoubleConfig: (playerId: string | null, wager: number | null) => void;
   resolveDailyDouble: (correct: boolean) => void;
-  loadGameFromApi: (gameId: string, mode?: RoomMode) => Promise<string>; // mode only applies when this creates the room
+  loadGame: (game: BuiltGame, mode?: RoomMode) => Promise<string>; // mode only applies when this creates the room
   endRound: () => void;
   continueFromRoundEnd: () => void; // Start the next round, or end the game when no round is left
   backToBoardFromRoundEnd: () => void; // Reopen the current round's board
@@ -174,6 +177,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     dailyDoubleWager: null,
   });
 
+  const [signatures, setSignatures] = useState<Record<string, string>>({});
   const [isConnected, setIsConnected] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<'error' | 'info'>('error');
@@ -267,6 +271,9 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       console.error('[Socket] Connection error:', error);
     });
 
+    socket.on('game:signatures', (all: Record<string, string>) => setSignatures(all));
+    socket.on('game:signature', ({ playerId, ink }: { playerId: string; ink: string }) => setSignatures((all) => ({ ...all, [playerId]: ink })));
+
     socket.on('game:closed', ({ reason }) => stop(`Game closed. ${reason}`));
     socket.on('game:denied', ({ reason }) => say(reason));
     socket.on('player:replaced', () => stop('Your seat is open in another tab. Refresh to play here instead.'));
@@ -337,8 +344,16 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
 
   // --- Player Actions ---
 
-  const joinGame = useCallback((name: string) => {
-    socketRef.current?.emit('player:join', { playerName: name });
+  const joinGame = useCallback((name: string, signature?: string) => {
+    socketRef.current?.emit('player:join', { playerName: name, signature });
+  }, []);
+
+  const signName = useCallback((signature: string) => {
+    socketRef.current?.emit('player:sign', { signature });
+  }, []);
+
+  const clearSignature = useCallback((playerId: string) => {
+    socketRef.current?.emit('host:clearSignature', { playerId });
   }, []);
 
   const buzz = useCallback((playerId: string) => {
@@ -473,23 +488,10 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     socketRef.current.emit('host:updateSettings', { gameId: currentGameId, settings });
   }, [currentGameId]);
 
-  const loadGameFromApi = useCallback(async (gameId: string, mode?: RoomMode) => {
-    const response = await fetch(`/api/games/${gameId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch game: ${response.statusText}`);
-    }
-    const legacyGameData = await response.json();
-    const categories = convertLegacyGame(legacyGameData);
-    const rounds = {
-      JEOPARDY: categories.filter(c => c.id.startsWith('j-')),
-      DOUBLE_JEOPARDY: categories.filter(c => c.id.startsWith('dj-')),
-      FINAL_JEOPARDY: categories.filter(c => c.id.startsWith('fj-'))
-    };
-    const title: string = legacyGameData.game_title || `Game ${gameId}`;
-
+  const loadGame = useCallback(async ({ id, title, rounds }: BuiltGame, mode?: RoomMode) => {
     async function load(socket: Socket, code: string) {
       const result: { ok: boolean; reason?: string; players?: number } = await socket.timeout(8000)
-        .emitWithAck('host:loadGame', { gameId: code, game: { id: gameId, title }, rounds });
+        .emitWithAck('host:loadGame', { gameId: code, game: { id, title }, rounds });
       if (!result.ok) throw new Error(result.reason || 'The game server could not load this game');
       const kept = result.players ?? 0;
       if (currentGameId) say(
@@ -572,6 +574,8 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       dismissNotice,
       currentPlayerId,
       joinGame,
+      signName,
+      clearSignature,
       rejoinAs,
       buzz,
       submitWager,
@@ -595,7 +599,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       revealPlayerFinal,
       setDailyDoubleConfig,
       resolveDailyDouble,
-      loadGameFromApi,
+      loadGame,
       endRound,
       continueFromRoundEnd,
       backToBoardFromRoundEnd,
@@ -604,12 +608,14 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       renamePlayer,
       addPlayer
     }}>
+      <SignatureContext.Provider value={signatures}>
       {roomId && role !== 'host' ? (
         <div className="flex h-full flex-col">
           {gameState.hostAwayUntil && <HostAway until={gameState.hostAwayUntil} />}
           <div className="min-h-0 flex-1">{children}</div>
         </div>
       ) : children}
+      </SignatureContext.Provider>
     </GameContext.Provider>
   );
 };

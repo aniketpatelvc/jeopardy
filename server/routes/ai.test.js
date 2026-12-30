@@ -1,12 +1,8 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const test = require('node:test');
 const express = require('express');
 const Anthropic = require('@anthropic-ai/sdk');
-const api = require('./api');
 const { createAiRouter } = require('./ai');
 const { createHostAuth, MAX_FAILURES } = require('../lib/hostAuth');
 const { fakeClaude } = require('../lib/fakeClaude');
@@ -21,9 +17,6 @@ async function setup(t, { ask, env, passcode = PASSCODE, now } = {}) {
   const app = express();
   app.use(express.json());
   app.use('/api/ai', createAiRouter({ ask, auth, log, now, env: { ANTHROPIC_API_KEY: KEY, ...env } }));
-  app.get('/api/games/:id', api.game);
-  app.post('/api/games', auth, api.saveGame);
-  app.delete('/api/games/:id', auth, api.deleteGame);
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -48,14 +41,12 @@ async function setup(t, { ask, env, passcode = PASSCODE, now } = {}) {
 const item = (id, extra) => ({ id, name: `Category ${id}`, prompt: '', ...extra });
 const clues = prefix => [1, 2, 3, 4, 5].map(n => ({ clue: `${prefix} clue ${n}`, answer: `${prefix}${n}` }));
 
-test('generating, saving and deleting all need the passcode', async t => {
+test('generating needs the passcode', async t => {
   let asked = 0;
   const { call } = await setup(t, { ask: async () => { asked++; } });
   for (const code of [null, 'wrong']) {
     assert.equal((await call('GET', '/api/ai/status', { code })).status, 401);
     assert.equal((await call('POST', '/api/ai/jobs', { code, body: { items: [item('c1')] } })).status, 401);
-    assert.equal((await call('POST', '/api/games', { code, body: { id: 'custom_x' } })).status, 401);
-    assert.equal((await call('DELETE', '/api/games/custom_x', { code })).status, 401);
   }
   assert.equal(asked, 0);
   assert.equal((await call('GET', '/api/ai/status')).status, 200);
@@ -64,7 +55,7 @@ test('generating, saving and deleting all need the passcode', async t => {
 test('with no passcode set on the server, those routes stay closed', async t => {
   const { call } = await setup(t, { passcode: '' });
   assert.equal((await call('GET', '/api/ai/status', { code: '' })).status, 503);
-  assert.equal((await call('DELETE', '/api/games/custom_x')).status, 503);
+  assert.equal((await call('POST', '/api/ai/jobs', { body: { items: [item('c1')] } })).status, 503);
 });
 
 test('guessing the passcode is cut off', async t => {
@@ -127,23 +118,4 @@ test('the model comes from a setting, and a missing key or a bad request is refu
   const keyless = await setup(t, { env: { ANTHROPIC_API_KEY: '' } });
   assert.equal((await keyless.call('GET', '/api/ai/status')).body.ready, false);
   assert.equal((await keyless.call('POST', '/api/ai/jobs', { body: { items: [item('a')] } })).status, 503);
-});
-
-test('a game id cannot reach files outside the games folder', async t => {
-  const home = process.cwd();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jeopardy-'));
-  t.after(() => { process.chdir(home); fs.rmSync(dir, { recursive: true }); });
-  fs.writeFileSync(path.join(dir, 'secret.json'), '{}');
-  // With this folder in place, custom_a/../../secret would otherwise resolve to secret.json
-  fs.mkdirSync(path.join(dir, 'games', 'custom_a'), { recursive: true });
-  process.chdir(dir);
-  const { call } = await setup(t);
-  const escape = 'custom_a/../../secret';
-  assert.equal((await call('GET', `/api/games/${encodeURIComponent(escape)}`)).status, 400);
-  assert.equal((await call('DELETE', `/api/games/${encodeURIComponent(escape)}`)).status, 403);
-  const saved = await call('POST', '/api/games', { body: { id: escape, game_title: 'x' } });
-  assert.match(saved.body.id, /^custom_\d+$/);
-  assert.equal(fs.readFileSync('secret.json', 'utf8'), '{}');
-  assert.equal((await call('GET', `/api/games/${saved.body.id}`)).body.game_title, 'x');
-  assert.equal((await call('DELETE', `/api/games/${saved.body.id}`)).status, 200);
 });
