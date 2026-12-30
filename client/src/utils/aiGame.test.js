@@ -58,7 +58,7 @@ test('Final loads from both the editor and the J! Archive format', () => {
 test('finished rows arrive once, and a failure keeps what was there', () => {
   const base = { ...filledDraft(6), job: { id: 'j', targets: [{ row: 'c1' }, { row: 'c2', slot: 3 }, { row: 'c4' }] } };
   const items = [
-    { id: 'c1', status: 'done', clues: [1, 2, 3, 4, 5].map(n => clue(`new-${n}`)) },
+    { id: 'c1', status: 'done', cost: 0.06, clues: [1, 2, 3, 4, 5].map(n => clue(`new-${n}`)) },
     { id: 'c2', status: 'failed', error: 'Try again.' },
     { id: 'c4', status: 'working' }
   ];
@@ -70,6 +70,7 @@ test('finished rows arrive once, and a failure keeps what was there', () => {
   // An edit made while others are still running survives the next poll
   draft = applyJob(patchClue(draft, 'c1', 0, { clue: 'Mine' }), 'j', items);
   assert.equal(draft.rows[0].clues[0].clue, 'Mine');
+  assert.equal(draft.cost, 0.06, 'each row is only charged once');
   const lost = dropJob(draft, 'Lost');
   assert.equal(lost.job, null);
   assert.equal(lost.rows[3].error, 'Lost');

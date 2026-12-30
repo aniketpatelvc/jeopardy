@@ -5,7 +5,7 @@
 const { randomUUID } = require('node:crypto');
 const express = require('express');
 const Anthropic = require('@anthropic-ai/sdk');
-const { createClueWriter, ClueError, answerKey, DEFAULT_MODEL, CLUES_PER_CATEGORY } = require('../lib/clueAI');
+const { createClueWriter, ClueError, answerKey, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY } = require('../lib/clueAI');
 const { requireHost } = require('../lib/hostAuth');
 
 const MAX_ITEMS = 13; // 12 categories and Final
@@ -76,7 +76,10 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
   let day = '';
   let spent = 0;
 
-  const model = () => env.CLAUDE_MODEL || DEFAULT_MODEL;
+  // Only Sonnet and Haiku, so a setting cannot make games expensive by accident
+  const allowed = (name, fallback) => (/^claude-(sonnet|haiku)-/.test(name ?? '') ? name : fallback);
+  const model = () => allowed(env.CLAUDE_MODEL, DEFAULT_MODEL);
+  const checkModel = () => allowed(env.CLAUDE_CHECK_MODEL, DEFAULT_CHECK_MODEL);
   const limit = () => {
     const n = Number(env.DAILY_GENERATION_LIMIT);
     return Number.isInteger(n) && n > 0 ? n : DEFAULT_LIMIT;
@@ -98,9 +101,11 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
     let answered = false;
     const writer = createClueWriter({
       model: model(),
+      checkModel: checkModel(),
       ask: async params => {
         const response = await ask(params);
         answered = true;
+        entry.cost += costOf(response);
         return response;
       }
     });
@@ -126,7 +131,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
   router.use(auth);
 
   router.get('/status', (req, res) => {
-    res.json({ ready: !!env.ANTHROPIC_API_KEY, model: model(), limit: limit(), left: left() });
+    res.json({ ready: !!env.ANTHROPIC_API_KEY, model: model(), checkModel: checkModel(), limit: limit(), left: left() });
   });
 
   router.post('/jobs', (req, res) => {
@@ -145,7 +150,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
     const job = {
       settings,
       used: new Map(used.map(answer => [answerKey(answer), answer])),
-      items: items.map(({ id }) => ({ id, status: 'waiting', step: null })),
+      items: items.map(({ id }) => ({ id, status: 'waiting', step: null, cost: 0 })),
       touched: now()
     };
     const id = randomUUID();

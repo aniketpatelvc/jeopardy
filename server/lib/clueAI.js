@@ -7,9 +7,11 @@
  * `ask(params)` sends one Messages API request and resolves with the response. Tests pass a fake.
  */
 const DEFAULT_MODEL = 'claude-sonnet-5-6';
+// The check reads long web pages, which is most of the cost, so it runs on a model at a twentieth of the price
+const DEFAULT_CHECK_MODEL = 'claude-haiku-5-5';
 const CLUES_PER_CATEGORY = 5;
 const MAX_SEARCHES = 5; // First check of a category
-const RECHECK_SEARCHES = 2; // Only when something was rewritten
+const RECHECK_SEARCHES = 2; // For one clue: Final, a single replacement, or whatever was rewritten
 const MAX_PAUSES = 4;
 
 const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -47,6 +49,13 @@ function givesAwayAnswer(clue, answer) {
   return names(answer).some(name => inClue.has(name.toLowerCase()) && key.split(' ').includes(name.toLowerCase()));
 }
 
+/** Roughly what a response cost in dollars, from its own usage counts and the public prices (December 2026). */
+function costOf({ model, usage } = {}) {
+  const input = usage?.input_tokens ?? 0;
+  const [inPrice, outPrice] = !/haiku/.test(model) ? [2, 10] : input > 100000 ? [0.5, 2.5] : [0.1, 0.5]; // Per million tokens
+  return (input * inPrice + (usage?.output_tokens ?? 0) * outPrice) / 1e6 + (usage?.server_tool_use?.web_search_requests ?? 0) * 0.01;
+}
+
 class ClueError extends Error {}
 
 function readJson(response) {
@@ -75,13 +84,13 @@ function foundUrls(content) {
   return urls;
 }
 
-function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date().toISOString().slice(0, 10) }) {
-  const request = (system, content, schema, extra = {}) => ({
-    model,
-    max_tokens: 16000,
+function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHECK_MODEL, today = () => new Date().toISOString().slice(0, 10) }) {
+  const request = (useModel, effort, system, content, schema, extra = {}) => ({
+    model: useModel,
+    max_tokens: 8000,
     system,
     messages: [{ role: 'user', content }],
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+    output_config: { effort, format: { type: 'json_schema', schema } },
     ...extra
   });
 
@@ -114,7 +123,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date()
       ...(keep.length && { other_clues_in_category: keep.map(({ clue, answer }) => ({ clue, answer })) }),
       ...(fix.length && { rejected: fix })
     };
-    const { clues } = readJson(await ask(request(system, `${order}\n\n${JSON.stringify(brief, null, 1)}`, WRITE_SCHEMA)));
+    const { clues } = readJson(await ask(request(model, 'low', system, `${order}\n\n${JSON.stringify(brief, null, 1)}`, WRITE_SCHEMA)));
     const written = clues.slice(0, count).map(({ clue, answer }) => ({ clue: clue.trim(), answer: answer.trim() }));
     if (written.length < count || written.some(({ clue, answer }) => !clue || !answer)) {
       throw new ClueError('Claude did not write enough clues. Try again.');
@@ -140,7 +149,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date()
       ...(personal && { facts: item.facts }),
       clues: clues.map((clue, i) => ({ number: i + 1, clue }))
     }, null, 1);
-    const params = request(system, content, SOLVE_SCHEMA, personal ? {} : {
+    const params = request(checkModel, 'medium', system, content, SOLVE_SCHEMA, personal ? {} : {
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: searches }]
     });
     const urls = new Map();
@@ -166,7 +175,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date()
     if (unsure.length) {
       const system = 'You judge a trivia game. For each clue, decide whether the two answers name the same thing, so that a fair host would accept either. A surname for a full name is the same. A different, broader or narrower thing is not.';
       const content = JSON.stringify(unsure.map(({ clue, intended, solved }, n) => ({ number: n + 1, clue, answer_a: intended, answer_b: solved })), null, 1);
-      const { results } = readJson(await ask(request(system, content, COMPARE_SCHEMA)));
+      const { results } = readJson(await ask(request(checkModel, 'low', system, content, COMPARE_SCHEMA)));
       unsure.forEach(({ i }, n) => { same[i] = results.find(r => r.number === n + 1)?.same === true; });
     }
     return same;
@@ -222,7 +231,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date()
     // From here on there are clues worth keeping, so a failed call leaves them for the host to review.
     try {
       onStep('checking');
-      await review(sound(all), item.slot ? RECHECK_SEARCHES : MAX_SEARCHES);
+      await review(sound(all), count === 1 ? RECHECK_SEARCHES : MAX_SEARCHES);
       const failed = all.filter(i => clues[i].problem);
       if (failed.length) {
         onStep('rewriting');
@@ -257,4 +266,4 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, today = () => new Date()
   return { generate };
 }
 
-module.exports = { createClueWriter, ClueError, answerKey, givesAwayAnswer, DEFAULT_MODEL, CLUES_PER_CATEGORY, MAX_SEARCHES, RECHECK_SEARCHES };
+module.exports = { createClueWriter, ClueError, answerKey, givesAwayAnswer, costOf, DEFAULT_MODEL, DEFAULT_CHECK_MODEL, CLUES_PER_CATEGORY, MAX_SEARCHES, RECHECK_SEARCHES };

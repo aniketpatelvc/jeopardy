@@ -40,6 +40,7 @@ export interface AiDraft {
   settings: AiSettings;
   rows: AiRow[];
   job: AiJob | null;
+  cost?: number; // Estimated dollars spent on this draft
 }
 
 export interface AiJobItem {
@@ -49,6 +50,7 @@ export interface AiJobItem {
   clues?: AiClue[];
   error?: string;
   note?: string;
+  cost?: number;
 }
 
 export const FINAL = 'final';
@@ -145,6 +147,7 @@ export function applyJob(draft: AiDraft, jobId: string, items: AiJobItem[]): AiD
         note: item.note ?? null,
       }));
     } else return true;
+    next = { ...next, cost: (next.cost ?? 0) + (item.cost ?? 0) };
     return false;
   });
   if (targets.length === draft.job.targets.length) return draft;

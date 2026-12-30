@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createClueWriter, answerKey, givesAwayAnswer, MAX_SEARCHES, RECHECK_SEARCHES } = require('./clueAI');
+const { createClueWriter, answerKey, givesAwayAnswer, costOf, MAX_SEARCHES, RECHECK_SEARCHES } = require('./clueAI');
 const { fakeClaude, reply } = require('./fakeClaude');
 
 const settings = { difficulty: 'Easy', ages: '10+', avoid: 'politics' };
@@ -18,6 +18,7 @@ test('five clues are written, solved without their answers, and verified with a 
 
   const [write, solve] = claude.calls;
   assert.equal(write.model, 'claude-sonnet-5-6');
+  assert.equal(solve.model, 'claude-haiku-5-5');
   assert.equal(write.tools, undefined);
   // The checker sees every clue and none of the intended answers
   const seen = JSON.stringify(solve);
@@ -159,4 +160,11 @@ test('answers are compared by their substance', () => {
   assert.equal(givesAwayAnswer("Washington's face is on the dollar", 'George Washington'), true);
   assert.equal(givesAwayAnswer('This river runs through Brazil', 'Amazon River'), false);
   assert.equal(givesAwayAnswer('This planet has rings', 'Saturn'), false);
+});
+
+test('cost adds up tokens and searches at each model\'s price', () => {
+  const usage = { input_tokens: 50000, output_tokens: 2000, server_tool_use: { web_search_requests: 5 } };
+  assert.equal(costOf({ model: 'claude-haiku-5-5', usage }).toFixed(4), '0.0560');
+  assert.equal(costOf({ model: 'claude-sonnet-5-6', usage: { input_tokens: 1000, output_tokens: 2000 } }).toFixed(4), '0.0220');
+  assert.equal(costOf({}), 0);
 });

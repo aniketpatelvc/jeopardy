@@ -376,6 +376,7 @@ export default function AiCluesView() {
             </div>
           )}
           {status && <p className="text-[0.9375rem] text-muted-foreground">{status.left} of {status.limit} generations left today. Each category or single clue uses one.</p>}
+          {!!draft.cost && <p className="text-[0.9375rem] text-muted-foreground">This game has cost about ${draft.cost.toFixed(2)} in AI so far.</p>}
           <div className="flex flex-wrap gap-3 border-t pt-4">
             <Button size="lg" className="max-sm:w-full" disabled={!ready || running} onClick={() => navigate(`${root}/editor`, { state: { game: buildGame(draft) } })}>
               Use this game

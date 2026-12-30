@@ -115,9 +115,10 @@ test('the daily limit holds, and resets the next day', async t => {
 
 test('the model comes from a setting, and a missing key or a bad request is refused', async t => {
   const claude = fakeClaude({ write: [clues('A')] });
-  const { call, finish } = await setup(t, { ask: claude.ask, env: { CLAUDE_MODEL: 'claude-opus-5-6' } });
+  const { call, finish } = await setup(t, { ask: claude.ask, env: { CLAUDE_MODEL: 'claude-haiku-5-5', CLAUDE_CHECK_MODEL: 'claude-opus-5-6' } });
   await finish((await call('POST', '/api/ai/jobs', { body: { items: [item('a')] } })).body.id);
-  assert.ok(claude.calls.every(c => c.model === 'claude-opus-5-6'));
+  // The writer follows the setting; a pricier model than Sonnet is ignored
+  assert.ok(claude.calls.length && claude.calls.every(c => c.model === 'claude-haiku-5-5'));
   for (const items of [[], [item('a', { name: ' ' })], [item('a', { personal: true })], [item('a'), item('a')], Array.from({ length: 14 }, (_, i) => item(`c${i}`))]) {
     assert.equal((await call('POST', '/api/ai/jobs', { body: { items } })).status, 400);
   }

@@ -79,10 +79,11 @@ The draft stays in that browser. If your host clears its disk on restart, use **
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Your Claude API key. Only the server reads it. |
 | `HOST_PASSCODE` | none | Needed to generate, save and delete. Use a long one. |
-| `CLAUDE_MODEL` | `claude-sonnet-5-6` | The Claude model |
+| `CLAUDE_MODEL` | `claude-sonnet-5-6` | Writes the clues. Sonnet or Haiku only; anything else is ignored. |
+| `CLAUDE_CHECK_MODEL` | `claude-haiku-5-5` | Checks the answers. Same rule. |
 | `DAILY_GENERATION_LIMIT` | 40 | Categories or single clues per day (UTC) |
 
-Each category uses at most five web searches, plus two when a clue is rewritten. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
+Each category uses at most five web searches ($0.01 each), plus two when a clue is rewritten. Final and single clues use at most two, plus two. The page shows an estimate of what the game has cost. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
 
 **Clue media:** The server proxies `/media/` requests to J! Archive over HTTPS. Some games link to files that the archive no longer serves. Those files will still return 404.
 
