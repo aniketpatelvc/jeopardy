@@ -1,5 +1,7 @@
 import { Signature } from './jeopardy/signature';
 import React from 'react';
+import { Volume2Icon } from 'lucide-react';
+import { useGameSounds } from '@/hooks/useGameSounds';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
 import { AnswerScreen, BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
@@ -12,7 +14,14 @@ import { RoomInvite } from './RoomInvite';
  */
 const BoardView: React.FC = () => {
   const { gameState: g, isConnected } = useGame();
+  const { blocked } = useGameSounds(g, true);
   const showScores = !!g.showScoresOnBoard;
+
+  // A round that starts while this screen watches fills in; reopening the page or coming back from a clue does not
+  const round = g.lobby || !g.categories.length ? null : g.round;
+  const [filling, setFilling] = React.useState({ round, on: false });
+  if (filling.round !== round) setFilling({ round, on: round !== null });
+  else if (filling.on && g.phase !== GamePhase.BOARD) setFilling({ round, on: false });
   const control = g.showControl !== false ? playerById(g, g.controlPlayerId) : null;
   const answering = playerById(g, g.activePlayerId);
   const active = findActive(g);
@@ -21,6 +30,33 @@ const BoardView: React.FC = () => {
   const fj = finalClue(g);
   const answer = answerCard(g);
 
+  const grid = (reserve: number) => (
+    <BoardGrid
+      fill={filling.on}
+      categories={g.categories.map((c) => ({ id: c.id, title: c.title, clues: c.clues.map((k) => ({ id: k.id, value: k.value, done: k.isCompleted })) }))}
+      reserve={reserve}
+    />
+  );
+  // The screen that covers the board when a clue is picked: it grows out of the clue's tile
+  const zoom = (screen: React.ReactNode) => {
+    const cols = g.categories.length;
+    const col = g.categories.findIndex((c) => c.id === active?.category.id);
+    const clues = active?.category.clues ?? [];
+    const row = clues.findIndex((k) => k.id === active?.clue.id);
+    const from = isFinal ? undefined : { '--from-x': `${((col + 0.5) / cols - 0.5) * 100}%`, '--from-y': `${((row + 1.8) / (clues.length + 1.3) - 0.5) * 100}%`, '--from-size': 1 / cols };
+    return (
+      <>
+        {!isFinal && <div aria-hidden className="h-full">{grid(showScores ? stripLayout(g.players.length).height : 0)}</div>}
+        <div key={g.activeClueId} className="absolute inset-0 animate-clue-in" style={from as React.CSSProperties}>{screen}</div>
+      </>
+    );
+  };
+  const soundButton = blocked && (
+    <button type="button" className="absolute right-[1.5cqw] top-[1.5cqh] z-10 flex min-h-11 cursor-pointer items-center gap-2 bg-gold-bright px-4 py-2 font-ui text-[max(1rem,2.6cqh)] font-bold uppercase tracking-[0.08em] text-gold-ink">
+      <Volume2Icon className="size-[1.2em]" aria-hidden /> Turn on sound
+    </button>
+  );
+
   let main: React.ReactNode = null;
   let strip = false;
   let bar = false;
@@ -28,7 +64,8 @@ const BoardView: React.FC = () => {
   if (g.lobby || (g.categories.length === 0 && g.phase !== GamePhase.GAME_OVER)) {
     const online = g.players.filter(p => p.isConnected);
     return (
-      <main className="flex h-full flex-col overflow-y-auto bg-board-screen text-center">
+      <main className="relative flex h-full flex-col overflow-y-auto bg-board-screen text-center [container-type:size]">
+        {soundButton}
         {!isConnected && <p role="status" className="bg-incorrect p-1">Reconnecting to the server…</p>}
         <div className="my-auto flex items-center justify-center gap-[5vw] px-[4vw] py-[4vh] max-sm:portrait:flex-col">
           <div className="min-w-0">
@@ -61,17 +98,12 @@ const BoardView: React.FC = () => {
         } else {
           strip = showScores;
           bar = !!control;
-          main = (
-            <BoardGrid
-              categories={g.categories.map((c) => ({ id: c.id, title: c.title, clues: c.clues.map((k) => ({ id: k.id, value: k.value, done: k.isCompleted })) }))}
-              reserve={(bar ? 6 : 0) + (strip ? stripLayout(g.players.length).height : 0)}
-            />
-          );
+          main = grid((bar ? 6 : 0) + (strip ? stripLayout(g.players.length).height : 0));
         }
         break;
       case GamePhase.CLUE:
         if (active) {
-          main = (
+          main = zoom(
             <ClueScreen
               category={active.category.title}
               label={isFinal ? 'Final Jeopardy' : usd(active.clue.value)}
@@ -79,7 +111,7 @@ const BoardView: React.FC = () => {
               media={active.clue.media}
               answering={answering?.name}
               time={buzzTime(g, g.activePlayerId)}
-            />
+            />,
           );
         }
         strip = showScores;
@@ -90,7 +122,7 @@ const BoardView: React.FC = () => {
         if (active && dd && wager !== null && wager !== undefined) {
           main = <ClueScreen category={active.category.title} label={`Daily Double · ${usd(wager)}`} text={active.clue.question} media={active.clue.media} answering={dd.name} />;
         } else {
-          main = <DailyDoubleScreen caption={dd ? `${dd.name} · ${g.dailyDoubleSubmittedWager != null ? 'wager locked' : 'wagering'}` : undefined} />;
+          main = zoom(<DailyDoubleScreen caption={dd ? `${dd.name} · ${g.dailyDoubleSubmittedWager != null ? 'wager locked' : 'wagering'}` : undefined} />);
         }
         strip = showScores;
         break;
@@ -131,8 +163,9 @@ const BoardView: React.FC = () => {
   return (
     <div className="grid h-full w-full cursor-none select-none place-items-center bg-grout [container-type:size]">
       <TvFrame className="w-[min(100cqw,calc(100cqh*16/9))]">
+        {soundButton}
         <div className="flex h-full flex-col">
-          <div className="relative min-h-0 flex-1">{main}</div>
+          <div className="relative min-h-0 flex-1 overflow-hidden">{main}</div>
           {bar && control && <ControlBar name={control.name} />}
           {strip && (
             <ScoreStrip

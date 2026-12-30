@@ -279,6 +279,12 @@ export function MenuSheet({ open, onOpenChange, container }: SheetProps) {
             {g.phonesOnly ? 'Phones name the player who picks next. It never shows scores.' : 'A thin bar names the player who picks next. It never shows scores.'}
           </SettingRow>
         </section>
+        <section aria-label="Sound">
+          <h3 className="px-4 pb-1 pt-3 font-ui text-[0.8125rem] font-bold uppercase tracking-[0.12em] text-muted-foreground">Sound</h3>
+          <SettingRow label="Sounds and music" checked={g.sounds !== false} onChange={(sounds) => updateSettings({ sounds })}>
+            Plays on the TV. Without a TV, it plays on this device, so turn the volume up.
+          </SettingRow>
+        </section>
         <section aria-label="Buzzers">
           <h3 className="px-4 pb-1 pt-3 font-ui text-[0.8125rem] font-bold uppercase tracking-[0.12em] text-muted-foreground">Buzzers</h3>
           <PenaltyRow />

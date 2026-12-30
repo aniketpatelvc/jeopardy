@@ -2,6 +2,7 @@ import React from 'react';
 
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMedia';
+import { useGameSounds } from '@/hooks/useGameSounds';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
 import { finalStep } from '../utils/game';
@@ -20,6 +21,7 @@ type SheetName = 'scores' | 'menu' | 'invite' | null;
  */
 const HostView: React.FC = () => {
   const { gameState: g, armBuzzers, notice, noticeTone, dismissNotice } = useGame();
+  useGameSounds(g, !g.boardConnected);
   const wide = useMediaQuery('(min-width: 1024px)');
   const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = React.useState<SheetName>(null);

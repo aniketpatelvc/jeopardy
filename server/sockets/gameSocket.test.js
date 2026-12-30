@@ -167,7 +167,8 @@ test('host:loadGame resets scores, retains seats and settings, and stores fresh 
   const { playerId } = await seat(client(), gameId, 'Maya');
   await seat(client(), gameId, 'Theo');
   host.emit('host:updateScore', { playerId, delta: 200 });
-  host.emit('host:updateSettings', { settings: { showScoresOnBoard: true } });
+  assert.equal((await state(host)).sounds, true);
+  host.emit('host:updateSettings', { settings: { showScoresOnBoard: true, sounds: false } });
   assert.equal((await state(host)).players[0].score, 200);
 
   const categories = title => [{ title, clues: [{ id: title, isCompleted: false }] }];
@@ -180,6 +181,7 @@ test('host:loadGame resets scores, retains seats and settings, and stores fresh 
   const game = await state(returning);
   assert.equal(game.loadedGame.title, 'Library');
   assert.equal(game.showScoresOnBoard, true);
+  assert.equal(game.sounds, false);
   assert.equal(game.players[0].id, playerId);
   assert.deepEqual(game.players.map(p => [p.name, p.score, p.isConnected]), [['Maya', 0, true], ['Theo', 0, true]]);
   assert.deepEqual(game.categories, rounds.JEOPARDY);

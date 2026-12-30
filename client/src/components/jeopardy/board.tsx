@@ -50,8 +50,9 @@ export function fitCategory(title: string, ratio = 1.65) {
 export type BoardCategory = { id: string; title: string; clues: { id: string; value: number; done: boolean }[] };
 export type TvPlayer = { id: string; name: string; score: number };
 
-/** `reserve` is the height (in frame cqh) taken by the control bar and score strip, which shrinks the header cells. */
-export function BoardGrid({ categories, reserve = 0 }: { categories: BoardCategory[]; reserve?: number }) {
+/** `fill` starts a round as on the show: the values pop in out of order, then the categories turn over one by one.
+ * `reserve` is the height (in frame cqh) taken by the control bar and score strip, which shrinks the header cells. */
+export function BoardGrid({ categories, reserve = 0, fill }: { categories: BoardCategory[]; reserve?: number; fill?: boolean }) {
   const rows = Math.max(1, ...categories.map((c) => c.clues.length));
   const cols = Math.max(1, categories.length);
   const gap = 0.7;
@@ -60,12 +61,12 @@ export function BoardGrid({ categories, reserve = 0 }: { categories: BoardCatego
   const ratio = headW / headH;
   return (
     <div className="grid h-full gap-[0.7cqh] bg-grout p-[0.7cqh]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `1.3fr repeat(${rows}, 1fr)` }}>
-      {categories.map((c) => (
+      {categories.map((c, col) => (
         <div key={c.id} className="overflow-hidden bg-board-category shadow-tile [container-type:size]">
           <div className="flex h-full items-center justify-center px-[5cqw] text-center">
             <span
-              className="uppercase leading-[1.1] tracking-[0.02em] text-white text-shadow-hard [overflow-wrap:anywhere]"
-              style={{ fontSize: `${fitCategory(c.title, ratio)}cqh` }}
+              className={cn('uppercase leading-[1.1] tracking-[0.02em] text-white text-shadow-hard [overflow-wrap:anywhere]', fill && 'animate-title-in')}
+              style={{ fontSize: `${fitCategory(c.title, ratio)}cqh`, animationDelay: fill ? `${1.8 + col * 0.22}s` : undefined }}
             >
               {c.title}
             </span>
@@ -73,14 +74,17 @@ export function BoardGrid({ categories, reserve = 0 }: { categories: BoardCatego
         </div>
       ))}
       {Array.from({ length: rows }, (_, row) =>
-        categories.map((c) => {
+        categories.map((c, col) => {
           const clue = c.clues[row];
           if (!clue) return <div key={`${c.id}-${row}`} className="bg-board-spent" />;
           return (
             <div key={clue.id} className={cn('overflow-hidden shadow-tile [container-type:size]', clue.done ? 'bg-board-spent' : 'bg-board-cell')}>
               {!clue.done && (
                 <div className="flex h-full items-center justify-center text-center">
-                  <span className="leading-none tracking-[0.01em] text-gold text-shadow-hard text-[min(46cqh,30cqw)]">${clue.value}</span>
+                  <span
+                    className={cn('leading-none tracking-[0.01em] text-gold text-shadow-hard text-[min(46cqh,30cqw)]', fill && 'animate-tile-in')}
+                    style={fill ? { animationDelay: `${(((row * cols + col) * 7) % 31) * 0.05}s` } : undefined}
+                  >${clue.value}</span>
                 </div>
               )}
             </div>
@@ -256,7 +260,7 @@ export function ClueScreen({
         </div>
       )}
       {answering && (
-        <div className="absolute inset-x-0 bottom-0 flex h-[11cqh] items-center justify-center gap-[1.6cqw] bg-gold-bright px-[4cqw] text-gold-ink">
+        <div className="absolute inset-x-0 bottom-0 flex h-[11cqh] animate-rise items-center justify-center gap-[1.6cqw] bg-gold-bright px-[4cqw] text-gold-ink">
           <span className="min-w-0 truncate text-[7cqh] uppercase leading-none">{answering}</span>
           {time && <span className="shrink-0 text-[7cqh] leading-none">{time}</span>}
           <span className="shrink-0 font-ui text-[3.4cqh] font-bold uppercase tracking-[0.14em]">answering</span>
@@ -271,7 +275,7 @@ export function DailyDoubleScreen({ caption }: { caption?: string }) {
     <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-studio-800">
       <div className="absolute -inset-[60%] animate-sunburst bg-sunburst" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,transparent_25%,rgb(5_0_46/0.85)_100%)]" />
-      <div className="relative text-center">
+      <div className="relative animate-dd-in text-center">
         <div className="animate-lamp text-[21cqh] uppercase leading-[0.98] tracking-[0.02em] text-gold-bright text-shadow-hard-lg">
           Daily
           <br />
@@ -308,7 +312,7 @@ export function AnswerScreen({ category, label, answer, headline, tone }: {
         <span className="shrink-0 text-gold-bright">{label}</span>
       </div>
       <p className="font-ui text-[4.4cqh] font-semibold uppercase tracking-[0.18em] text-studio-200 text-shadow-hard">Correct answer</p>
-      <p className={cn('max-w-[86cqw] font-clue font-bold uppercase leading-[1.2] text-gold-bright text-shadow-hard text-balance [overflow-wrap:anywhere]', answer.length <= 40 ? 'text-[12cqh]' : answer.length <= 100 ? 'text-[8cqh]' : 'text-[5.5cqh]')}>{answer}</p>
+      <p className={cn('max-w-[86cqw] animate-tile-in font-clue font-bold uppercase leading-[1.2] text-gold-bright text-shadow-hard text-balance [overflow-wrap:anywhere]', answer.length <= 40 ? 'text-[12cqh]' : answer.length <= 100 ? 'text-[8cqh]' : 'text-[5.5cqh]')}>{answer}</p>
       <p className={cn('mt-[2cqh] flex max-w-[86cqw] items-center gap-[1cqw] font-ui text-[4.8cqh] font-bold uppercase leading-tight tracking-[0.08em]', tone === 'ok' ? 'text-correct-bright' : tone === 'bad' ? 'text-incorrect-bright' : 'text-studio-200')}>
         {tone === 'ok' && <CheckIcon className="size-[1em] shrink-0" aria-hidden />}
         {tone === 'bad' && <XIcon className="size-[1em] shrink-0" aria-hidden />}
