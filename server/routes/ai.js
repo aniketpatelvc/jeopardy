@@ -60,9 +60,7 @@ function readRequest(body) {
     clean.push(item);
   }
   const settings = {
-    difficulty: text(body.settings?.difficulty, 100),
-    ages: text(body.settings?.ages, 200),
-    avoid: text(body.settings?.avoid, 1000)
+    difficulty: text(body.settings?.difficulty, 100)
   };
   const used = (Array.isArray(body.used) ? body.used : []).slice(0, 300).map(answer => text(answer, 300)).filter(Boolean);
   return { items: clean, settings, used };

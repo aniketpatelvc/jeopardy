@@ -97,6 +97,8 @@ export interface GameState {
   missedPlayerIds?: string[]; // Players who missed the current clue; they cannot buzz again until the next clue
   lastReveal?: Reveal | null; // Phones-only rooms: the correct response of the clue just played
   armTimestamp?: number | null; // Server time when buzzers were last armed
+  lobby?: boolean; // Loaded but not started: the board and phones show the way in until the host starts
+  boardConnected?: boolean; // An audience board is open somewhere
   loadedGame?: LoadedGameInfo | null; // Set while a library game is loaded; the server starts its later rounds, so they survive a host refresh
 }
 

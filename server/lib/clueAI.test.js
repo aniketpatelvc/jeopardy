@@ -3,7 +3,7 @@ const test = require('node:test');
 const { createClueWriter, answerKey, givesAwayAnswer, costOf, MAX_SEARCHES, RECHECK_SEARCHES } = require('./clueAI');
 const { fakeClaude, reply } = require('./fakeClaude');
 
-const settings = { difficulty: 'Easy', ages: '10+', avoid: 'politics' };
+const settings = { difficulty: 'Easy' };
 const category = { id: 'c1', name: 'Rivers', prompt: 'easy', personal: false, final: false };
 const five = ['Nile', 'Amazon', 'Danube', 'Ganges', 'Volga'].map((answer, i) => ({ clue: `River fact ${i + 1}`, answer }));
 

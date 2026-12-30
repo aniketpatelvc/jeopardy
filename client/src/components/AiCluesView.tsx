@@ -1,13 +1,12 @@
 import * as React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SparklesIcon, TriangleAlertIcon, TvIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -17,13 +16,12 @@ import { useGame, useLibraryRoot } from '@/services/gameService';
 import { getAiStatus, hostFetch, HostApiError, needsPasscode, savedPasscode, type AiStatus } from '@/services/hostApi';
 import {
   activeRows, applyJob, buildGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
-  type AiClue, type AiDraft, type AiJob, type AiJobItem, type AiRow, type AiSettings, type ClueStatus,
+  type AiClue, type AiDraft, type AiJob, type AiJobItem, type AiRow, type ClueStatus,
 } from '@/utils/aiGame';
 import { markPlayed, parseArchive, pastAnswers, syncArchive, toRow, type SavedCategory } from '@/utils/aiArchive';
 import { Page, StatusLine } from './admin/Page';
 import { ActionBar } from './host/parts';
 import { PasscodeDialog } from './PasscodeDialog';
-import { RoomModeChoice } from './RoomMode';
 import { SavedCategories } from './SavedCategories';
 
 const DRAFT_KEY = 'jeopardy_ai_draft';
@@ -47,6 +45,22 @@ const sourceName = (url: string) => {
     return 'Source';
   }
 };
+
+type Step = 'screen' | 'game' | 'categories';
+const TITLES: Record<Step, string> = { screen: 'TV or phones?', game: 'Pick your game', categories: 'Your categories' };
+
+/** A big square to tap. Choosing is the next step, so there is no button to press after it. */
+function Choice({ icon, title, onPick, children }: { icon: React.ReactNode; title: string; onPick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onPick} className="flex min-h-40 cursor-pointer items-center gap-5 bg-board-cell px-5 py-6 text-left shadow-tile hover:brightness-125 active:brightness-90 [&>svg]:size-12 [&>svg]:shrink-0 [&>svg]:text-white">
+      {icon}
+      <span>
+        <span className="block font-display text-3xl uppercase leading-tight text-white text-shadow-hard">{title}</span>
+        <span className="text-base leading-snug text-studio-200">{children}</span>
+      </span>
+    </button>
+  );
+}
 
 /** Keeps the phone awake while clues are being written. */
 function Awake() {
@@ -274,12 +288,19 @@ export default function AiCluesView() {
   const [editing, setEditing] = React.useState<{ row: string; index: number } | null>(null);
   const [viewing, setViewing] = React.useState<{ row: string; index: number } | null>(null);
   const [confirmReset, setConfirmReset] = React.useState(false);
+  const [params, setParams] = useSearchParams(); // The step is in the address, so the phone's own Back button works too
 
   const rows = activeRows(draft);
   const { missing, review, ready } = openWork(draft);
   const running = starting || !!draft.job;
   const unwritten = rows.filter((row) => !hasClues(row));
-  const setSettings = (patch: Partial<AiSettings>) => setDraft((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+
+  // One question at a time. A room already knows its screens, and a draft in progress opens on its categories.
+  const steps: Step[] = root ? ['game', 'categories'] : ['screen', 'game', 'categories'];
+  const begun = running || draft.rows.some((row) => row.name.trim() || hasClues(row));
+  const step = running ? 'categories' : steps.find((s) => s === params.get('step')) ?? (begun ? 'categories' : steps[0]);
+  const stepIndex = steps.indexOf(step);
+  const go = (to: Step) => setParams({ step: to });
 
   const loadStatus = React.useCallback(() => {
     if (savedPasscode()) getAiStatus().then(setStatus, () => {});
@@ -350,7 +371,7 @@ export default function AiCluesView() {
       } catch {
         // The old draft stays, which is harmless
       }
-      navigate(root || `/host/${code}`, { state: { invite: !root } });
+      navigate(root || `/host/${code}`);
     } catch (err) {
       setError(message(err));
       setPlaying(false);
@@ -365,14 +386,13 @@ export default function AiCluesView() {
   const board = rows.flatMap((row, i) => (hasClues(row) ? row.clues.map((clue, index) => ({ row: row.id, name: row.name, index, clue, value: valuesFor(i)[index] })) : []));
   const at = viewing ? board.findIndex((c) => c.row === viewing.row && c.index === viewing.index) : -1;
   const viewed = board[at];
-  const step = (by: 1 | -1) => setViewing(board[(at + by + board.length) % board.length]);
+  const turn = (by: 1 | -1) => setViewing(board[(at + by + board.length) % board.length]);
   /** On to the next clue that needs a look, going round the board once, or back to the page when none is left. */
   const nextReview = (from: number) => {
     const next = [...board.slice(from + 1), ...board.slice(0, Math.max(from, 0))].find((c) => c.clue.status === 'needs_review');
     setViewing(next ? { row: next.row, index: next.index } : null);
   };
 
-  const { difficulty, ages, avoid } = draft.settings;
   const unnamed = unwritten.filter((row) => rowProblem(row)).length; // Or family facts still to type
   const written = rows.length - unwritten.length;
   // One button at a time: write, then review, then play
@@ -421,13 +441,22 @@ export default function AiCluesView() {
 
   return (
     <Page
-      title="New game"
+      title={TITLES[step]}
+      subtitle={`Step ${stepIndex + 1} of ${steps.length}`}
       actions={
-        <Button asChild variant="ghost" className="px-3">
-          <Link to={root || '/'}>{root ? 'Back to host' : 'Home'}</Link>
-        </Button>
+        stepIndex > 0 && !running ? (
+          <Button variant="ghost" className="px-3" onClick={() => go(steps[stepIndex - 1])}><ChevronLeftIcon /> Back</Button>
+        ) : (
+          <Button asChild variant="ghost" className="px-3">
+            <Link to={root || '/'}>{root ? 'Back to host' : 'Home'}</Link>
+          </Button>
+        )
       }
-      footer={
+      footer={step === 'screen' ? undefined : step === 'game' ? (
+        <ActionBar>
+          <Button size="xl" className="mx-auto flex w-full max-w-xl" onClick={() => go('categories')}>Next: categories <ChevronRightIcon /></Button>
+        </ActionBar>
+      ) : (
         <ActionBar>
           <div className="mx-auto max-w-xl space-y-2">
             {error && <StatusLine tone="error" onDismiss={() => setError('')}>{error}</StatusLine>}
@@ -435,7 +464,7 @@ export default function AiCluesView() {
             {bar.button}
           </div>
         </ActionBar>
-      }
+      )}
     >
       {running && <Awake />}
       <div className="space-y-5">
@@ -447,43 +476,37 @@ export default function AiCluesView() {
         )}
         {status && !status.ready && <StatusLine tone="error">AI is not set up. Add ANTHROPIC_API_KEY to the server settings.</StatusLine>}
 
-        <section aria-label="Game settings" className="mx-auto max-w-xl">
-          <details className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 truncate text-base text-studio-200">
-                {[`${draft.categories} categories`, difficulty, ages.trim() && `ages ${ages.trim()}`, !root && (draft.phonesOnly ? 'phones only' : 'TV')].filter(Boolean).join(' · ')}
-              </span>
-              <span className="flex shrink-0 items-center gap-1 type-label">Change <ChevronDownIcon className="size-5 transition-transform group-open:rotate-180" aria-hidden /></span>
-            </summary>
-            <div className="space-y-4 border-b pt-3 pb-5">
-              <ToggleGroup type="single" className="flex w-full" value={String(draft.categories)} disabled={running} aria-label="Game length" onValueChange={(v) => v && setDraft((d) => ({ ...d, categories: v === '12' ? 12 : 6 }))}>
+        {step === 'screen' && (
+          <div className="mx-auto grid max-w-xl gap-1 bg-grout p-1">
+            <Choice icon={<TvIcon />} title="With a TV" onPick={() => { setDraft((d) => ({ ...d, phonesOnly: false })); go('game'); }}>
+              Everyone in one room. The board is on a TV or laptop, and phones are the buzzers.
+            </Choice>
+            <Choice icon={<SmartphoneIcon />} title="Just phones" onPick={() => { setDraft((d) => ({ ...d, phonesOnly: true })); go('game'); }}>
+              No big screen, or a video call. Every phone shows the board and the clues.
+            </Choice>
+          </div>
+        )}
+
+        {step === 'game' && (
+          <div className="mx-auto max-w-xl space-y-8">
+            <section className="space-y-2">
+              <h2 className="type-label text-lg text-studio-200">How long?</h2>
+              <ToggleGroup type="single" className="flex w-full" value={String(draft.categories)} aria-label="Game length" onValueChange={(v) => v && setDraft((d) => ({ ...d, categories: v === '12' ? 12 : 6 }))}>
                 <ToggleGroupItem value="6">6 categories</ToggleGroupItem>
                 <ToggleGroupItem value="12">12 categories</ToggleGroupItem>
               </ToggleGroup>
-              {!root && <RoomModeChoice phonesOnly={!!draft.phonesOnly} onChange={(phonesOnly) => setDraft((d) => ({ ...d, phonesOnly }))} />}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-difficulty">Difficulty</Label>
-                  <Select value={difficulty} onValueChange={(d) => setSettings({ difficulty: d })}>
-                    <SelectTrigger id="ai-difficulty"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {['Easy', 'Medium', 'Hard'].map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-ages">Ages playing</Label>
-                  <Input id="ai-ages" maxLength={200} value={ages} onChange={(e) => setSettings({ ages: e.target.value })} placeholder="10 to 70" />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ai-avoid">Topics to avoid</Label>
-                <Input id="ai-avoid" maxLength={1000} value={avoid} onChange={(e) => setSettings({ avoid: e.target.value })} placeholder="Politics, violence" />
-              </div>
-            </div>
-          </details>
-        </section>
+              <p className="text-base leading-snug text-muted-foreground">{draft.categories === 12 ? 'Two rounds, then Final Jeopardy, like the show.' : 'One round, then Final Jeopardy.'}</p>
+            </section>
+            <section className="space-y-2">
+              <h2 className="type-label text-lg text-studio-200">How hard?</h2>
+              <ToggleGroup type="single" className="flex w-full" value={draft.settings.difficulty} aria-label="Difficulty" onValueChange={(difficulty) => difficulty && setDraft((d) => ({ ...d, settings: { difficulty } }))}>
+                {['Easy', 'Medium', 'Hard'].map((d) => <ToggleGroupItem key={d} value={d}>{d}</ToggleGroupItem>)}
+              </ToggleGroup>
+            </section>
+          </div>
+        )}
 
+        {step === 'categories' && <>
         {draft.categories === 12 && <h2 className={heading}>Jeopardy round</h2>}
         {tiles(0, 6)}
         {draft.categories === 12 && (
@@ -499,6 +522,7 @@ export default function AiCluesView() {
           <Button variant="ghost" className="px-3" disabled={running} onClick={() => setConfirmReset(true)}><RotateCcwIcon /> Start over</Button>
         </div>
         {!!draft.cost && <p className="text-center text-[0.9375rem] text-muted-foreground">About ${draft.cost.toFixed(2)} in AI so far.</p>}
+        </>}
       </div>
 
       {viewed && !editing && (
@@ -510,7 +534,7 @@ export default function AiCluesView() {
           busy={!!draft.job?.targets.some((t) => t.row === viewed.row && (!t.slot || t.slot === viewed.index + 1))}
           disabled={running}
           onClose={() => setViewing(null)}
-          onStep={step}
+          onStep={turn}
           onApprove={() => { setDraft((d) => patchClue(d, viewed.row, viewed.index, { status: 'approved', reason: null })); nextReview(at); }}
           onEdit={() => setEditing({ row: viewed.row, index: viewed.index })}
           onRegenerate={() => { setViewing(null); void generate([viewed.row === FINAL ? { row: viewed.row } : { row: viewed.row, slot: viewed.index + 1 }]); }}
@@ -557,7 +581,7 @@ export default function AiCluesView() {
             <DialogClose asChild>
               <Button variant="outline">Keep my draft</Button>
             </DialogClose>
-            <Button variant="destructive" onClick={() => { setDraft(newDraft()); setConfirmReset(false); }}>
+            <Button variant="destructive" onClick={() => { setDraft(newDraft()); setConfirmReset(false); go(steps[0]); }}>
               Clear it
             </Button>
           </DialogFooter>

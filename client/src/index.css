@@ -196,6 +196,16 @@
 }
 
 /* ---------- Reusable surfaces ---------- */
+/* The buzzer: a black housing, and a dome with a lit top edge standing --rise above it */
+@utility buzzer-housing {
+  background: linear-gradient(#3a3a4a, #0c0c12 30%, #020202);
+  box-shadow: 0 0.6rem 0 #020202;
+}
+@utility buzzer-cap {
+  background: radial-gradient(ellipse 60% 34% at 50% 14%, rgb(255 255 255 / 0.42), transparent), var(--cap);
+  box-shadow: 0 var(--rise) 0 color-mix(in srgb, var(--cap) 50%, black), inset 0 -0.35rem 0 rgb(0 0 0 / 0.18);
+  transition: transform 60ms, box-shadow 60ms;
+}
 @utility bg-stage {
   background: radial-gradient(ellipse at 50% -10%, #1b11a6 0%, var(--color-studio-800) 38%, var(--color-studio-950) 100%);
 }

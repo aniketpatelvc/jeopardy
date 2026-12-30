@@ -22,7 +22,7 @@ export function Heading({ children }: { children: React.ReactNode }) {
 }
 
 export function Centered({ children, className }: React.ComponentProps<'div'>) {
-  return <div className={cn('flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto p-4', className)}>{children}</div>;
+  return <div className={cn('flex min-h-0 flex-1 flex-col [justify-content:safe_center] gap-4 overflow-y-auto p-4', className)}>{children}</div>;
 }
 
 /* ---------- Fitting type to a box ---------- */

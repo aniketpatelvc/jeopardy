@@ -29,9 +29,9 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL Vite prints. Th
 
 ## Host or join a room
 
-Choose **Host a new game**, name your categories, tap **Write my game**, then **Play this game**. The room opens on its code, ready for players. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show on a TV**.
+Choose **Host a new game** and answer one question at a time: TV or just phones, length and difficulty, then your categories. Tap **Write my game**, then **Play this game**. The host's phone then walks through putting the board on the TV and getting players in, and the TV and phones stay on the join screen until **Start game**. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show on a TV**.
 
-**Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. They can also draw it with a finger, and the drawing shows on their podium; the host always sees the typed name, and can remove a drawing under **Edit** in the scores. The screenshot shows an example address.
+**Cast the board, not the host screen.** Until the host starts, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. They can also draw it with a finger, and the drawing shows on their podium; the host always sees the typed name, and can remove a drawing under **Edit** in the scores. The screenshot shows an example address.
 
 ![Board lobby with a QR code and three connected players](screens/lobby.png)
 
@@ -42,7 +42,7 @@ Choose **Host a new game**, name your categories, tap **Write my game**, then **
 
 ## Play without a TV
 
-No screen to cast, or everyone on a video call? Choose **Phones only** in the new game's settings, instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
+No screen to cast, or everyone on a video call? Choose **Phones only** as the first step of a new game, instead of **Play with a TV**. You can switch at any time in **Game menu → How you play**. Every phone then shows what the audience board would:
 
 - **Picking a clue:** the real board, six categories across and five rows down, readable from 320px wide. Tap a category name to read it in full. **Show scores on phones** adds a standings strip; your own score is always in the header.
 - **Reading and buzzing:** the clue in the board's type, with its image. Audio and video start with a tap on each phone. A small buzzer sits under the clue and stays there once the buzzers open.

@@ -39,6 +39,7 @@ interface GameContextType {
   startDoubleJeopardy: () => void;
   startFinalJeopardy: () => void;
   startJeopardy: () => void;
+  startGame: () => void; // Leave the lobby
   updateSettings: (settings: Partial<GameState>) => void;
   revealPlayerFinal: (playerId: string) => void; // Set active player during Final Reveal
   setFinalRevealPhase: () => void;
@@ -473,6 +474,10 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     });
   }, [currentGameId]);
 
+  const startGame = useCallback(() => {
+    socketRef.current?.emit('host:startGame', { gameId: currentGameId });
+  }, [currentGameId]);
+
   const setFinalRevealPhase = useCallback(() => {
     if (!socketRef.current) return;
     socketRef.current.emit('host:setFinalRevealPhase', { gameId: currentGameId });
@@ -491,7 +496,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
   const loadGame = useCallback(async ({ id, title, rounds }: BuiltGame, mode?: RoomMode) => {
     async function load(socket: Socket, code: string) {
       const result: { ok: boolean; reason?: string; players?: number } = await socket.timeout(8000)
-        .emitWithAck('host:loadGame', { gameId: code, game: { id, title }, rounds });
+        .emitWithAck('host:loadGame', { gameId: code, game: { id, title }, rounds, lobby: !currentGameId });
       if (!result.ok) throw new Error(result.reason || 'The game server could not load this game');
       const kept = result.players ?? 0;
       if (currentGameId) say(
@@ -594,6 +599,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       startDoubleJeopardy,
       startFinalJeopardy,
       startJeopardy,
+      startGame,
       updateSettings,
       setFinalRevealPhase,
       revealPlayerFinal,

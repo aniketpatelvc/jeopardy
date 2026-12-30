@@ -25,8 +25,6 @@ export interface AiRow {
 
 export interface AiSettings {
   difficulty: string;
-  ages: string;
-  avoid: string;
 }
 
 /** A job running on the server. Kept in the draft, so a reload picks it up again. */
@@ -66,7 +64,7 @@ export const newDraft = (): AiDraft => ({
   version: 1,
   title: '',
   categories: 6,
-  settings: { difficulty: 'Medium', ages: '', avoid: '' },
+  settings: { difficulty: 'Medium' },
   rows: [...Array.from({ length: 12 }, (_, i) => newRow(`c${i + 1}`)), newRow(FINAL)],
   job: null,
 });

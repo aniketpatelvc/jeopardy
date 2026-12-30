@@ -24,7 +24,7 @@ const BoardView: React.FC = () => {
   let strip = false;
   let bar = false;
 
-  if (g.categories.length === 0 && g.phase !== GamePhase.GAME_OVER) {
+  if (g.lobby || (g.categories.length === 0 && g.phase !== GamePhase.GAME_OVER)) {
     const online = g.players.filter(p => p.isConnected);
     return (
       <main className="flex h-full flex-col overflow-y-auto bg-board-screen text-center">

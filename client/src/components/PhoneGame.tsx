@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Signature } from './jeopardy/signature';
+import { HowToPlay } from './HowToPlay';
 import { SignName } from './SignName';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
@@ -26,7 +27,7 @@ export function PhoneStage({ me, buzzer, container }: { me: Player; buzzer: Phon
   if (g.round === 'FINAL_JEOPARDY' && g.phase === GamePhase.FINAL_REVEAL) return <FinalReveal me={me} />;
   if (g.phase === GamePhase.DAILY_DOUBLE) return <DailyDouble me={me} />;
   if (g.phase === GamePhase.CLUE && findActive(g)) return <ClueStage me={me} buzzer={buzzer} />;
-  if (!g.categories.length) return <Lobby me={me} />;
+  if (g.lobby || !g.categories.length) return <Lobby me={me} />;
   return <PickStage me={me} container={container} />;
 }
 
@@ -50,6 +51,7 @@ function Lobby({ me }: { me: Player }) {
         </ul>
       </section>
       <SignName me={me} />
+      <HowToPlay />
     </Centered>
   );
 }

@@ -102,7 +102,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       personal
         ? 'This is a personal category. Use ONLY the facts the host typed. Never add, guess or embellish a detail, and never use outside knowledge about these people.'
         : 'Use well-documented facts you are certain of, that a web search can confirm. Avoid facts that change over time (records, office holders, populations, "current" or "latest" anything). If you must use one, put the date in the clue.',
-      'Follow the host\'s category prompt, difficulty, ages and topics to avoid.'
+      'Follow the host\'s category prompt and difficulty.'
     ].join('\n');
     const order = item.final
       ? 'Write 1 Final Jeopardy clue: harder than a normal clue, but solvable by reasoning from its hints.'
@@ -116,8 +116,6 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       category: item.name,
       category_prompt: item.prompt,
       difficulty: settings.difficulty,
-      ages: settings.ages,
-      topics_to_avoid: settings.avoid,
       ...(personal && { facts_from_host: item.facts }),
       answers_already_used: avoid,
       ...(keep.length && { other_clues_in_category: keep.map(({ clue, answer }) => ({ clue, answer })) }),

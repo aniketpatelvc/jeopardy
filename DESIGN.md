@@ -269,7 +269,12 @@ Pill with a 1px border, label type 13px, always a word (Connected, Waiting, Lock
 Square studio-600 cells on grout, gold value centred, played cells blank. Nothing about scores is on the board by default; an optional thin bar names the player in control (the round's first picker, then the last correct answerer; a Daily Double player keeps control), and never shows a score. Daily Double has a rotating sunburst behind a pulsing two-line headline; both stop under reduced motion. While a player is answering, a gold bar under the clue names them.
 
 ### New game (signature)
-The AI page is a board being filled in. Each category is a block of cells on grout: its name in the category face, typed straight into the header cell. Five value cells appear under it once it is written, gold and tappable; notes, personal facts and reuse wait behind the cell's options button, and the game's settings behind one summary line; a clue to review carries a warning icon. Tapping a value opens the clue on the blue clue screen, with the answer and its status below. One 72px action is pinned at the bottom and changes with the work: Write, Review, Play. Home uses the same cells for its title, join and host blocks.
+The AI page is a board being filled in. Each category is a block of cells on grout: its name in the category face, typed straight into the header cell. Five value cells appear under it once it is written, gold and tappable; notes, personal facts and reuse wait behind the cell's options button, and the screen, length and difficulty are asked first, one step at a time, with the step kept in the address so the phone's Back button works; a clue to review carries a warning icon. Tapping a value opens the clue on the blue clue screen, with the answer and its status below. One 72px action is pinned at the bottom and changes with the work: Write, Review, Play. Home uses the same cells for its title, join and host blocks.
+
+### Lobby
+A new game waits in a lobby (`lobby` in the game state) until `host:startGame`. The host's phone goes through two steps, the TV and then the players, and says so when a board connects (`boardConnected`). The TV and phones show the join screen, code and roster. A game loaded into a room that is already playing skips the lobby.
+
+While they wait, players get four lines of rules and a practice buzzer that runs only on their phone.
 
 ### Drawn names (signature)
 A player can draw their name when joining. It shows in white on the blue podium: in the lobby, the score strip, the standings and the player's own header. The view closes in on the ink so a small drawing still fills its place. Judging, lists and labels always use the typed name.
@@ -284,19 +289,19 @@ From 1024px wide the host gets a second layout instead of a stretched phone. The
 A progress row of four named steps and, per step, one list or one card and one primary action. Wagers shows a count and which players are locked, with waiting players first; Clue shows how many answers are in; Reveal puts one player on the TV at a time (name, response, wager) with Incorrect and Correct, plus a compact queue in the TV's order (lowest score first). The judged player stays on the TV until the host taps "Reveal next", so the verdict can be read. The last step shows a winner card and the full ranking. The rules, order and actions are the same as v2; only the presentation and the explicit "Reveal next" pacing are new.
 
 ### Player buzzer (signature)
-The pad is the whole screen. Six states, each a word, an icon and a colour: closed, armed (pulsing ring), buzz sent, first in, too slow, early penalty.
+The buzzer is a domed button in a black housing that sinks when pressed; it fills the width of the phone, and a tap anywhere in its area counts. Six states, each a word, an icon and a colour: closed, armed (pulsing ring), buzz sent, first in, too slow, early penalty.
 
 ### Phones-only rooms (signature)
 A room can drop the shared board: the host picks "Play with a TV" or "Phones only" when hosting and can switch in the Game menu. In a phones-only room the player's phone is a named size container (`phone`), so a real phone, a phone on its side and the multiplayer lab's seats lay out from their own size, and the column is centred at 42rem on a tablet. The pieces are in `components/jeopardy/phone.tsx` and the stages in `components/PhoneGame.tsx`; the TV room keeps the full-screen pad above.
 
 - **Pick.** The real board, six columns by five rows at any width, fills the space under a "Host picks" or "{Name}'s pick" bar. The bar turns gold, and the tiles gain a gold edge, on the phone of the player who may tap. Tile values are Anton in `6cqw`. Under it, when the host shows scores, a strip of the leaders and an "All N" button for the full ranking in a sheet.
-- **Clue.** The clue is the hero: category and value, then the text in the clue face, then its media. Images show inline, audio and video wait for a tap on each phone. A 56px status bar of fixed height says what is happening (host reading, buzzers open, who missed, who is answering), then a compact 64px pad. The clue stays on screen when the buzzers open and while someone answers; the card never resizes, so the pad never moves. On a phone on its side the pad moves to a column beside the clue.
+- **Clue.** The clue is the hero: category and value, then the text in the clue face, then its media. Images show inline, audio and video wait for a tap on each phone. A 56px status bar of fixed height says what is happening (host reading, buzzers open, who missed, who is answering), then a compact 80px pad with the same dome, stretched wide. The clue stays on screen when the buzzers open and while someone answers; the card never resizes, so the pad never moves. On a phone on its side the pad moves to a column beside the clue.
 - **Response.** For six seconds after each clue every phone shows who got it (or "Nobody got it"), the amount and the correct response in gold, with the standings strip when scores are on. The player who picks next gets a "Show board" button. The server ends the card, so every phone drops it together.
 - **Daily Double, round break, Final.** The sunburst Daily Double card names the player wagering, then the clue shows with "Only {Name} answers this one." The round break shows the standings, or only the player's own score and rank when scores are off. The Final reveal shows one player's response, wager, verdict and new total at a time.
 
 Every state keeps its word, icon and colour pairing, and the player's own score is always in the header.
 
-**The Phone Pad Rule.** In a phones-only room the buzzer is 64px tall with a one-line hint, so the clue can stay readable above it. Never shrink the pad below 44px of touch height.
+**The Phone Pad Rule.** In a phones-only room the buzzer is 80px tall with a one-line hint, so the clue can stay readable above it. Never shrink the pad below 44px of touch height.
 
 ## Any number of players
 
