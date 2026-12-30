@@ -4,14 +4,15 @@ const reply = json => ({ stop_reason: 'end_turn', content: [{ type: 'text', text
 
 /**
  * write: the clues each write call returns, in order. The solver answers every clue correctly, with a source, except
- * where `solve[clue text]` overrides part of its result. same() is the judge's verdict on answers in different words.
+ * where `solve[clue text]` overrides part of its result. From memory it is sure of nothing unless `sure(clue)` says so. same() is the judge's verdict on answers in different words.
  */
-function fakeClaude({ write = [], solve = {}, solveError, same = () => false }) {
+function fakeClaude({ write = [], solve = {}, solveError, same = () => false, sure = () => false }) {
   const calls = [];
   const known = new Map(); // What the solver "knows"
   const queue = [...write];
   const kind = params => Object.keys(params.output_config.format.schema.properties)[0] === 'clues' ? 'write'
-    : params.output_config.format.schema.properties.results.items.properties.same ? 'compare' : 'solve';
+    : params.output_config.format.schema.properties.results.items.properties.same ? 'compare'
+      : params.output_config.format.schema.properties.results.items.properties.sure ? 'recall' : 'solve';
 
   async function ask(params) {
     calls.push(structuredClone(params));
@@ -26,7 +27,7 @@ function fakeClaude({ write = [], solve = {}, solveError, same = () => false }) 
     if (solveError) throw solveError;
     const results = brief.clues.map(({ number, clue }) => {
       const answer = known.get(clue);
-      return { number, answer, source_url: params.tools ? `https://example.org/${slug(answer)}` : '', other_answers: [], could_change: false, ...solve[clue] };
+      return { number, answer, source_url: params.tools ? `https://example.org/${slug(answer)}` : '', other_answers: [], could_change: false, ...(kind(params) === 'recall' && { sure: sure(clue) }), ...solve[clue] };
     });
     const found = brief.clues.map(({ clue }) => ({ type: 'web_search_result', url: `https://example.org/${slug(known.get(clue))}` }));
     const response = reply({ results });

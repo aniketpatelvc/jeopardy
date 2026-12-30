@@ -95,6 +95,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
 
   async function run(job, entry, item, startedOn) {
     let answered = false;
+    let searches = 0;
     const writer = createClueWriter({
       model: model(),
       checkModel: checkModel(),
@@ -102,6 +103,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
         const response = await ask(params);
         answered = true;
         entry.cost += costOf(response);
+        searches += response.usage?.server_tool_use?.web_search_requests ?? 0;
         return response;
       }
     });
@@ -120,6 +122,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
       // Claude never answered, so this one does not count towards today's limit
       if (!answered && startedOn === day) spent = Math.max(0, spent - 1);
     }
+    log.info?.(`[ai] ${item.final ? 'final' : item.slot ? 'one clue' : 'category'}, ${item.difficulty}: ${searches} searches, about $${entry.cost.toFixed(3)}`);
     entry.step = null;
     job.touched = now();
   }

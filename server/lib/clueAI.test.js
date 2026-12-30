@@ -13,15 +13,16 @@ test('five clues are written, solved without their answers, and verified with a 
   assert.deepEqual(clues.map(c => c.status), Array(5).fill('verified'));
   assert.deepEqual(clues.map(c => c.answer), five.map(c => c.answer));
   assert.equal(clues[0].source, 'https://example.org/nile');
-  assert.equal(claude.calls.length, 2);
+  assert.equal(claude.calls.length, 3);
 
-  const [write, solve] = claude.calls;
+  const [write, recall, solve] = claude.calls;
   assert.equal(write.model, 'claude-sonnet-5-6');
   assert.match(JSON.stringify(write.messages), /difficulty[^,]*Hard/);
   assert.equal(solve.model, 'claude-haiku-5-5');
   assert.equal(write.tools, undefined);
   // The checker sees every clue and none of the intended answers
-  const seen = JSON.stringify(solve);
+  const seen = JSON.stringify([recall, solve]);
+  assert.equal(recall.tools, undefined);
   five.forEach(({ clue, answer }) => {
     assert.ok(seen.includes(clue));
     assert.ok(!seen.includes(answer), `${answer} leaked to the checker`);
@@ -180,4 +181,26 @@ test('each difficulty gives the writer its own bar', async () => {
   assert.match(briefs[3], /The difficulty is Extra hard: a devoted fan/);
   assert.deepEqual(briefs.map(b => /famous detail/.test(b)), [false, false, true, true]);
   assert.doesNotMatch(await system('Extra hard', { personal: true, facts: 'Biscuit was our dog.' }), /web search|minor characters/, 'family facts stay the only source');
+});
+
+test('clues solved from memory with certainty are not searched for, and the rest get one search each at most', async () => {
+  const run = async (sure, solve) => {
+    const claude = fakeClaude({ write: [five, five], sure, solve });
+    return { claude, clues: await createClueWriter({ ask: claude.ask }).generate(category) };
+  };
+  const easy = await run(() => true);
+  assert.equal(easy.claude.solves().length, 0);
+  assert.ok(easy.clues.every(c => c.status === 'verified' && c.source === null));
+
+  const mixed = await run(clue => clue !== 'River fact 2' && clue !== 'River fact 4');
+  const [search] = mixed.claude.solves();
+  assert.equal(search.tools[0].max_uses, 2);
+  assert.deepEqual(JSON.parse(search.messages[0].content).clues.map(c => c.clue), ['River fact 2', 'River fact 4']);
+  assert.deepEqual(mixed.clues.map(c => c.source), [null, 'https://example.org/amazon', null, 'https://example.org/ganges', null]);
+  assert.deepEqual(mixed.clues.map(c => c.answer), five.map(c => c.answer));
+
+  // Certain but different, ambiguous or changeable still goes to the web
+  for (const doubt of [{ answer: 'Rhine' }, { other_answers: ['Congo'] }, { could_change: true }]) {
+    assert.ok((await run(() => true, { 'River fact 1': doubt })).claude.solves().length >= 1);
+  }
 });
