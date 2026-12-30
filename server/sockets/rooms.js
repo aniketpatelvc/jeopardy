@@ -139,7 +139,7 @@ module.exports = function createRooms(io, createGame, {
       const hostKey = randomUUID();
       const target = {
         game: createGame(gameId, args[0]?.settings), created: Date.now(), hostKey, hosts: new Set(),
-        playerKeys: new Map(), rounds: null
+        playerKeys: new Map(), signatures: new Map(), rounds: null
       };
       rooms.set(gameId, target);
       attach(target, 'host');
@@ -168,6 +168,7 @@ module.exports = function createRooms(io, createGame, {
         }
       }
       reply({ ok: true, playerId });
+      socket.emit('game:signatures', Object.fromEntries(room.game.players.filter(p => room.signatures.has(p.id)).map(p => [p.id, room.signatures.get(p.id)])));
       if (role === 'host' || playerId) broadcast(gameId);
       else socket.emit('gameState:update', publicState(room.game));
     });
@@ -230,7 +231,14 @@ module.exports = function createRooms(io, createGame, {
       socket.emit('player:joined', { playerId, playerKey });
       broadcast(room.game.gameId);
     }
-    return { on, claim };
+
+    // Drawn names are sent once, when they change, instead of with every game update.
+    function sign(id, ink) {
+      if (ink) room.signatures.set(id, ink);
+      else room.signatures.delete(id);
+      io.to(room.game.gameId).emit('game:signature', { playerId: id, ink });
+    }
+    return { on, claim, sign };
   }
 
   return { bind, broadcast, getGame: code => rooms.get(code)?.game };

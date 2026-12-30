@@ -17,6 +17,7 @@ import type { Player } from '@/types';
 import { outIds, rankOf, sortedByScore, usd } from '@/utils/game';
 import { Notice, PlayerName } from './parts';
 import { RoomInvite } from '../RoomInvite';
+import { SignatureContext } from '../jeopardy/signature';
 import { RoomModeChoice } from '../RoomMode';
 
 type SheetProps = { open: boolean; onOpenChange: (open: boolean) => void; container: HTMLElement | null };
@@ -24,7 +25,8 @@ type SheetProps = { open: boolean; onOpenChange: (open: boolean) => void; contai
 const NAME_MAX = 40;
 
 function PlayerRow({ p, rank, isControl, isOut }: { p: Player; rank?: number; isControl: boolean; isOut?: boolean }) {
-  const { updateScore, renamePlayer, removePlayer } = useGame();
+  const { updateScore, renamePlayer, removePlayer, clearSignature } = useGame();
+  const drawn = !!React.useContext(SignatureContext)[p.id];
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(p.name);
   const [confirm, setConfirm] = React.useState(false);
@@ -89,6 +91,11 @@ function PlayerRow({ p, rank, isControl, isOut }: { p: Player; rank?: number; is
               Save
             </Button>
           </form>
+          {drawn && (
+            <Button variant="outline" size="sm" className="w-full" onClick={() => clearSignature(p.id)}>
+              Remove drawn name
+            </Button>
+          )}
           {confirm ? (
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" size="sm" onClick={() => setConfirm(false)}>

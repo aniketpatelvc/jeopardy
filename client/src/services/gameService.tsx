@@ -1,3 +1,4 @@
+import { SignatureContext } from '@/components/jeopardy/signature';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode, PropsWithChildren } from 'react';
 import { GameState, GamePhase, Category, GameRound } from '../types';
 import { io, Socket } from 'socket.io-client';
@@ -16,7 +17,9 @@ interface GameContextType {
   noticeTone: 'error' | 'info';
   dismissNotice: () => void;
   // Player Actions
-  joinGame: (name: string) => void;
+  joinGame: (name: string, signature?: string) => void;
+  signName: (signature: string) => void; // The player's drawn name; empty clears it
+  clearSignature: (playerId: string) => void; // Host
   rejoinAs: (playerId: string) => void;
   buzz: (playerId: string) => void;
   submitWager: (playerId: string, amount: number) => void; // Final Jeopardy wager
@@ -174,6 +177,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     dailyDoubleWager: null,
   });
 
+  const [signatures, setSignatures] = useState<Record<string, string>>({});
   const [isConnected, setIsConnected] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<'error' | 'info'>('error');
@@ -267,6 +271,9 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       console.error('[Socket] Connection error:', error);
     });
 
+    socket.on('game:signatures', (all: Record<string, string>) => setSignatures(all));
+    socket.on('game:signature', ({ playerId, ink }: { playerId: string; ink: string }) => setSignatures((all) => ({ ...all, [playerId]: ink })));
+
     socket.on('game:closed', ({ reason }) => stop(`Game closed. ${reason}`));
     socket.on('game:denied', ({ reason }) => say(reason));
     socket.on('player:replaced', () => stop('Your seat is open in another tab. Refresh to play here instead.'));
@@ -337,8 +344,16 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
 
   // --- Player Actions ---
 
-  const joinGame = useCallback((name: string) => {
-    socketRef.current?.emit('player:join', { playerName: name });
+  const joinGame = useCallback((name: string, signature?: string) => {
+    socketRef.current?.emit('player:join', { playerName: name, signature });
+  }, []);
+
+  const signName = useCallback((signature: string) => {
+    socketRef.current?.emit('player:sign', { signature });
+  }, []);
+
+  const clearSignature = useCallback((playerId: string) => {
+    socketRef.current?.emit('host:clearSignature', { playerId });
   }, []);
 
   const buzz = useCallback((playerId: string) => {
@@ -572,6 +587,8 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       dismissNotice,
       currentPlayerId,
       joinGame,
+      signName,
+      clearSignature,
       rejoinAs,
       buzz,
       submitWager,
@@ -604,12 +621,14 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       renamePlayer,
       addPlayer
     }}>
+      <SignatureContext.Provider value={signatures}>
       {roomId && role !== 'host' ? (
         <div className="flex h-full flex-col">
           {gameState.hostAwayUntil && <HostAway until={gameState.hostAwayUntil} />}
           <div className="min-h-0 flex-1">{children}</div>
         </div>
       ) : children}
+      </SignatureContext.Provider>
     </GameContext.Provider>
   );
 };

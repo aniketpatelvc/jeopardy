@@ -31,7 +31,7 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL Vite prints. Th
 
 Choose **Host a new game** to [write one with AI](#write-clues-with-ai) and open its room, or **Empty room** to let players join first. Every new room gets its own four-digit code, including any leading zeros. To run two games side by side, open home in two tabs and host a game in each. Open each host's **Audience board**, or enter the code on home and choose **Show the board**.
 
-**Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. The screenshot shows an example address.
+**Cast the board, not the host screen.** Before loading clues, the board shows the code, QR link and live roster. Players scan the QR or enter the code on home, then choose a name. They can also draw it with a finger, and the drawing shows on their podium; the host always sees the typed name, and can remove a drawing under **Edit** in the scores. The screenshot shows an example address.
 
 ![Board lobby with a QR code and three connected players](screens/lobby.png)
 

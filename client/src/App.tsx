@@ -1,6 +1,6 @@
 import React from 'react';
 import { HashRouter, Routes, Route, Link, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRightIcon, DoorOpenIcon, LibraryIcon, PencilIcon, TvIcon } from 'lucide-react';
+import { ArrowRightIcon, ChevronDownIcon, DoorOpenIcon, LibraryIcon, PencilIcon, TvIcon } from 'lucide-react';
 import { createRoom, GameProvider } from './services/gameService';
 import { useWakeLock } from './hooks/useWakeLock';
 import BoardView from './components/BoardView';
@@ -40,7 +40,7 @@ function Home({ board = false }: { board?: boolean }) {
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-5 py-8">
         {/* Pieces of the board: square blue cells on black grout */}
         <div className="grid gap-1 bg-grout p-1 shadow-sheet">
-          <h1 className="bg-board-screen px-4 py-9 text-center font-display text-[clamp(3rem,15vw,4.5rem)] uppercase leading-[0.95] text-white text-shadow-hard-lg shadow-tile">Jeopardy Pro</h1>
+          <h1 className="bg-board-screen px-4 py-7 text-center font-display text-[clamp(2.25rem,12vw,3.5rem)] uppercase leading-none text-white text-shadow-hard-lg shadow-tile">Jeopardy Pro</h1>
           <form className="space-y-3 bg-board-cell px-4 pt-4 pb-5 shadow-tile" onSubmit={e => {
             e.preventDefault();
             if (code.length === 4) navigate(`/${board ? 'board' : 'play'}/${code}`);
@@ -66,12 +66,15 @@ function Home({ board = false }: { board?: boolean }) {
         {board && <Button asChild variant="ghost" className="mt-4"><Link to="/">Back to home</Link></Button>}
         {!board && (
           <>
-            <nav className="mt-5 grid grid-cols-2">
+            <details className="mt-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 type-label text-studio-200 [&::-webkit-details-marker]:hidden">More <ChevronDownIcon className="size-5" aria-hidden /></summary>
+            <nav className="grid grid-cols-2">
               <Button asChild variant="ghost" className="px-2"><Link to="/seasons"><LibraryIcon /> Browse games</Link></Button>
               <Button asChild variant="ghost" className="px-2"><Link to="/editor"><PencilIcon /> Editor</Link></Button>
               <Button asChild variant="ghost" className="px-2"><Link to={code.length === 4 ? `/board/${code}` : '/board'}><TvIcon /> Show the board</Link></Button>
               <Button variant="ghost" className="px-2" loading={busy} onClick={host}>{!busy && <DoorOpenIcon />} Empty room</Button>
             </nav>
+            </details>
             {error && <p className="mt-3 text-center text-bad" role="alert">{error}</p>}
             {TestLab && <Link className="mt-4 self-center py-3 text-[0.9375rem] text-muted-foreground hover:underline" to="/lab">Multiplayer lab</Link>}
             <footer className="-mx-2 mt-4 flex flex-wrap items-center justify-center gap-x-4 text-center text-[0.8125rem] leading-5 text-muted-foreground">

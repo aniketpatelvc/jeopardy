@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ExternalLinkIcon, HistoryIcon, HomeIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, Dial
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
@@ -132,92 +133,94 @@ function ClueDialog({ clue, category, value, position, busy, disabled, onClose, 
   );
 }
 
-/** One category as a piece of the board: its name on top, and a value to tap for each clue once they are written. */
+/** One category as a piece of the board: just its name until it is written, then a value to tap for each clue. */
 function CategoryTile({ row, title, values, target, progress, running, onChange, onGenerate, onReuse, onOpen }: {
   row: AiRow; title: string; values: string[]; target?: AiJob['targets'][number]; progress?: AiJobItem; running: boolean;
   onChange: (patch: Partial<AiRow>) => void; onGenerate: () => void; onReuse?: () => void; onOpen: (i: number) => void;
 }) {
+  const [open, setOpen] = React.useState(false);
+  const panel = React.useId();
   const problem = rowProblem(row);
   const busy = !!target;
   const written = hasClues(row);
-  const quiet = 'h-11 px-3 text-base text-studio-200';
+  const note = busy
+    ? progress?.status === 'working' ? STEPS[progress.step ?? ''] ?? 'Starting…' : 'Waiting its turn…'
+    : [row.personal && 'Family facts', row.prompt.trim()].filter(Boolean).join(' · ');
   return (
-    <section aria-label={title} className="flex flex-col bg-grout p-1 shadow-sheet">
-      <div className="bg-board-category px-3 pt-3 pb-2 shadow-tile">
-        <Label htmlFor={`${row.id}-name`} className="justify-center text-center text-sm">{title}</Label>
-        <input
-          id={`${row.id}-name`}
-          maxLength={100}
-          autoComplete="off"
-          value={row.name}
-          disabled={busy}
-          onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Name it"
-          className="h-14 w-full rounded-md bg-transparent text-center font-display text-[1.625rem] uppercase leading-none tracking-[0.02em] text-white text-shadow-hard placeholder:text-studio-400"
-        />
-        <input
-          id={`${row.id}-prompt`}
-          aria-label={`${title}: what to ask about, optional`}
-          maxLength={1000}
-          autoComplete="off"
-          value={row.prompt}
-          disabled={busy}
-          onChange={(e) => onChange({ prompt: e.target.value })}
-          placeholder="+ Add notes, like “easy, no actors”"
-          className="h-11 w-full rounded-md bg-transparent text-center text-base text-studio-200 placeholder:text-studio-300"
-        />
+    <section aria-label={title} className="grid content-start gap-1 bg-grout p-1">
+      <div className="grid min-h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center bg-board-category shadow-tile">
+        <span className="grid place-items-center">{busy && <Loader2Icon className="size-5 animate-spin text-studio-200" aria-hidden />}</span>
+        <div className="py-1.5 text-center">
+          <input
+            aria-label={`${title} name`}
+            id={`${row.id}-name`}
+            maxLength={100}
+            autoComplete="off"
+            value={row.name}
+            disabled={busy}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder={title}
+            className="h-11 w-full rounded-md bg-transparent text-center font-display text-2xl uppercase leading-none tracking-[0.02em] text-white text-shadow-hard placeholder:text-studio-400"
+          />
+          {note && <p role={busy ? 'status' : undefined} className="truncate pb-1 text-[0.9375rem] leading-tight text-studio-200">{note}</p>}
+        </div>
+        <Button variant="ghost" size="icon" className="text-studio-200" aria-label={`${title} options`} aria-expanded={open} aria-controls={panel} disabled={busy} onClick={() => setOpen(!open)}>
+          <EllipsisIcon />
+        </Button>
       </div>
-      <div className="mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
-        {values.map((value, i) => {
-          const clue = written ? row.clues[i] : undefined;
-          const writing = busy && (!target?.slot || target.slot === i + 1);
-          const review = clue?.status === 'needs_review';
-          return (
-            <button
-              key={i}
-              type="button"
-              disabled={!clue || writing}
-              onClick={() => onOpen(i)}
-              aria-label={`${title}, ${value}: ${writing ? 'being written' : !clue ? 'not written yet' : STATUS[clue.status].label}`}
-              className={cn(
-                'relative h-16 font-display text-xl leading-none',
-                clue && !writing ? 'cursor-pointer bg-board-cell text-gold text-shadow-hard shadow-tile hover:brightness-125 active:brightness-90' : 'bg-board-spent text-studio-400',
-                writing && 'animate-lamp bg-board-cell',
-              )}
-            >
-              {value}
-              {review && !writing && <TriangleAlertIcon className="absolute top-1 left-1/2 size-3.5 -translate-x-1/2 text-warn" aria-hidden />}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-1 flex-1 space-y-2 bg-studio-900 p-1.5">
-        {busy ? (
-          <p role="status" className="flex h-11 items-center justify-center gap-2 text-base">
-            <Loader2Icon className="size-5 animate-spin text-studio-200" aria-hidden />
-            {progress?.status === 'working' ? STEPS[progress.step ?? ''] ?? 'Starting…' : 'Waiting its turn…'}
-          </p>
-        ) : (
-          <div className="flex flex-wrap justify-center">
-            <Button variant="ghost" className={quiet} disabled={running || !!problem} onClick={onGenerate}>
-              {written ? <RefreshCwIcon /> : <SparklesIcon />} {written ? 'Rewrite' : 'Write'}
-            </Button>
-            {onReuse && <Button variant="ghost" className={quiet} onClick={onReuse}><HistoryIcon /> Reuse</Button>}
-            <Button variant="ghost" className={cn(quiet, row.personal && 'bg-studio-500 text-white')} aria-pressed={row.personal} onClick={() => onChange({ personal: !row.personal })}>
-              <HomeIcon /> Family
-            </Button>
+      {(written || busy) && (
+        <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
+          {values.map((value, i) => {
+            const clue = written ? row.clues[i] : undefined;
+            const writing = busy && (!target?.slot || target.slot === i + 1);
+            const review = clue?.status === 'needs_review';
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!clue || writing}
+                onClick={() => onOpen(i)}
+                aria-label={`${title}, ${value}: ${writing ? 'being written' : !clue ? 'not written yet' : STATUS[clue.status].label}`}
+                className={cn(
+                  'relative h-14 font-display text-xl leading-none',
+                  clue && !writing ? 'cursor-pointer bg-board-cell text-gold text-shadow-hard shadow-tile hover:brightness-125 active:brightness-90' : 'bg-board-spent text-studio-400',
+                  writing && 'animate-lamp bg-board-cell',
+                )}
+              >
+                {value}
+                {review && !writing && <TriangleAlertIcon className="absolute top-0.5 left-1/2 size-3.5 -translate-x-1/2 text-warn" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {row.error && !busy && <div className="bg-studio-900 p-2"><StatusLine tone="error">{row.error}</StatusLine></div>}
+      {row.note && !busy && <div className="bg-studio-900 p-2"><StatusLine tone="warn" onDismiss={() => onChange({ note: null })}>{row.note}</StatusLine></div>}
+      {open && !busy && (
+        <div id={panel} className="space-y-4 bg-studio-900 p-3">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${row.id}-prompt`}>Notes for the AI</Label>
+            <Input id={`${row.id}-prompt`} maxLength={1000} autoComplete="off" value={row.prompt} onChange={(e) => onChange({ prompt: e.target.value })} placeholder="Easy, no actors" />
           </div>
-        )}
-        {row.personal && (
-          <div className="space-y-1.5 px-1.5 pb-1.5">
-            <Label htmlFor={`${row.id}-facts`}>Your facts</Label>
-            <Textarea id={`${row.id}-facts`} maxLength={6000} className="min-h-28" value={row.facts} disabled={busy} onChange={(e) => onChange({ facts: e.target.value })} placeholder={'Grandma grew up in Pune.\nOur first dog was called Biscuit.'} />
-            <p className="text-[0.9375rem] leading-snug text-muted-foreground">Clues use only these facts, so give at least one per clue. They go to Claude but are never searched on the web.</p>
+          <div className="flex min-h-11 items-center gap-3">
+            <Switch id={`${row.id}-personal`} checked={row.personal} onCheckedChange={(personal) => onChange({ personal })} />
+            <Label htmlFor={`${row.id}-personal`} className="text-base normal-case leading-snug tracking-normal text-foreground">About us: use only facts I type</Label>
           </div>
-        )}
-        {row.error && !busy && <StatusLine tone="error">{row.error}</StatusLine>}
-        {row.note && !busy && <StatusLine tone="warn" onDismiss={() => onChange({ note: null })}>{row.note}</StatusLine>}
-      </div>
+          {row.personal && (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${row.id}-facts`}>Your facts</Label>
+              <Textarea id={`${row.id}-facts`} maxLength={6000} className="min-h-28" value={row.facts} onChange={(e) => onChange({ facts: e.target.value })} placeholder={'Grandma grew up in Pune.\nOur first dog was called Biscuit.'} />
+              <p className="text-[0.9375rem] leading-snug text-muted-foreground">Give at least one fact per clue. They go to Claude but are never searched on the web.</p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="flex-1 px-3" disabled={running || !!problem} onClick={() => { setOpen(false); onGenerate(); }}>
+              {written ? <><RefreshCwIcon /> Rewrite all</> : <><SparklesIcon /> Write this one</>}
+            </Button>
+            {onReuse && <Button variant="outline" className="flex-1 px-3" onClick={() => { setOpen(false); onReuse(); }}><HistoryIcon /> Use a past one</Button>}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -366,7 +369,7 @@ export default function AiCluesView() {
 
   const inUse = new Set(draft.rows.flatMap((row) => (row.entry && hasClues(row) ? [row.entry] : [])));
   const valuesFor = (index: number) => (rows[index].id === FINAL ? ['Final Jeopardy'] : [1, 2, 3, 4, 5].map((n) => `$${n * (index < 6 ? 200 : 400)}`));
-  const titleFor = (index: number) => (rows[index].id === FINAL ? 'Final category' : `Category ${index + 1}`);
+  const titleFor = (index: number) => (rows[index].id === FINAL ? 'Final Jeopardy' : `Category ${index + 1}`);
   const editedClue = editing && draft.rows.find((r) => r.id === editing.row)?.clues[editing.index];
 
   const board = rows.flatMap((row, i) => (hasClues(row) ? row.clues.map((clue, index) => ({ row: row.id, name: row.name, index, clue, value: valuesFor(i)[index] })) : []));
@@ -387,17 +390,17 @@ export default function AiCluesView() {
     ? { note: `${written} of ${rows.length} written. You can lock your phone; the writing carries on.`, button: <Button size="xl" className="w-full" loading>Writing…</Button> }
     : nextUp.length
       ? {
-          note: unnamed ? `${plural(unnamed, 'category', 'categories')} still ${unnamed === 1 ? 'needs' : 'need'} a name or facts.` : status && `${status.left} of ${status.limit} generations left today.`,
+          note: unnamed ? `${plural(unnamed, 'category', 'categories')} still ${unnamed === 1 ? 'needs' : 'need'} a name or facts.` : status && status.left < 10 && `${status.left} of ${status.limit} generations left today.`,
           button: <Button size="xl" className="w-full" onClick={() => generate(nextUp.map((row) => ({ row: row.id })))}><SparklesIcon /> Write {plural(nextUp.length, 'category', 'categories')}</Button>,
         }
       : review
         ? { note: 'Claude could not confirm these. Approve, edit or replace each one.', button: <Button size="xl" className="w-full" onClick={() => nextReview(-1)}>Review {plural(review, 'clue')}</Button> }
         : ready
           ? { note: root ? 'This replaces the game in the room. Players stay in, with scores reset to $0.' : 'Opens a room for your players to join.', button: <Button size="xl" className="w-full" loading={playing} onClick={play}>{!playing && <PlayIcon />} Play this game</Button> }
-          : { note: unnamed === rows.length ? 'Name your categories to start.' : `${plural(missing, 'category', 'categories')} still ${missing === 1 ? 'needs' : 'need'} a name or facts.`, button: <Button size="xl" className="w-full" disabled><SparklesIcon /> Write clues</Button> };
+          : { note: unnamed === rows.length ? 'Type a name in each square to start.' : `${plural(missing, 'category', 'categories')} still ${missing === 1 ? 'needs' : 'need'} a name or facts.`, button: <Button size="xl" className="w-full" disabled><SparklesIcon /> Write clues</Button> };
 
   const tiles = (from: number, to: number) => (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid items-start gap-2 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
       {rows.slice(from, to).map((row, n) => {
         const i = from + n;
         return (
@@ -424,14 +427,9 @@ export default function AiCluesView() {
     <Page
       title="New game"
       actions={
-        <>
-          <Button variant="ghost" className="px-3" onClick={() => setPicking({ row: null })}>
-            <HistoryIcon /> Past
-          </Button>
-          <Button asChild variant="ghost" className="px-3">
-            <Link to={root || '/'}>{root ? 'Back to host' : 'Home'}</Link>
-          </Button>
-        </>
+        <Button asChild variant="ghost" className="px-3">
+          <Link to={root || '/'}>{root ? 'Back to host' : 'Home'}</Link>
+        </Button>
       }
       footer={
         <ActionBar>
@@ -444,7 +442,7 @@ export default function AiCluesView() {
       }
     >
       {running && <Awake />}
-      <div className="space-y-8">
+      <div className="space-y-5">
         {!saved && <StatusLine tone="warn">This browser could not save your draft. Keep this page open until you are done.</StatusLine>}
         {locked && (
           <StatusLine tone="warn">
@@ -453,25 +451,20 @@ export default function AiCluesView() {
         )}
         {status && !status.ready && <StatusLine tone="error">AI is not set up. Add ANTHROPIC_API_KEY to the server settings.</StatusLine>}
 
-        <section aria-label="Game settings" className="mx-auto max-w-xl space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-title">Game title</Label>
-            <Input id="ai-title" maxLength={100} value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Family game night" />
-          </div>
-          <ToggleGroup type="single" className="flex w-full" value={String(draft.categories)} disabled={running} aria-label="Game length" onValueChange={(v) => v && setDraft((d) => ({ ...d, categories: v === '12' ? 12 : 6 }))}>
-            <ToggleGroupItem value="6">6 categories</ToggleGroupItem>
-            <ToggleGroupItem value="12">12 categories</ToggleGroupItem>
-          </ToggleGroup>
-          {!root && <RoomModeChoice phonesOnly={!!draft.phonesOnly} onChange={(phonesOnly) => setDraft((d) => ({ ...d, phonesOnly }))} />}
-          <details className="group border-y">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-              <span className="type-label shrink-0 text-studio-200">Difficulty and ages</span>
-              <span className="flex min-w-0 items-center gap-2 text-[0.9375rem] text-muted-foreground">
-                <span className="truncate">{[difficulty, ages.trim() && `ages ${ages.trim()}`, avoid.trim() && `no ${avoid.trim()}`].filter(Boolean).join(' · ')}</span>
-                <ChevronDownIcon className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+        <section aria-label="Game settings" className="mx-auto max-w-xl">
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 truncate text-base text-studio-200">
+                {[`${draft.categories} categories`, difficulty, ages.trim() && `ages ${ages.trim()}`, !root && (draft.phonesOnly ? 'phones only' : 'TV')].filter(Boolean).join(' · ')}
               </span>
+              <span className="flex shrink-0 items-center gap-1 type-label">Change <ChevronDownIcon className="size-5 transition-transform group-open:rotate-180" aria-hidden /></span>
             </summary>
-            <div className="space-y-4 pt-1 pb-4">
+            <div className="space-y-4 border-b pt-3 pb-5">
+              <ToggleGroup type="single" className="flex w-full" value={String(draft.categories)} disabled={running} aria-label="Game length" onValueChange={(v) => v && setDraft((d) => ({ ...d, categories: v === '12' ? 12 : 6 }))}>
+                <ToggleGroupItem value="6">6 categories</ToggleGroupItem>
+                <ToggleGroupItem value="12">12 categories</ToggleGroupItem>
+              </ToggleGroup>
+              {!root && <RoomModeChoice phonesOnly={!!draft.phonesOnly} onChange={(phonesOnly) => setDraft((d) => ({ ...d, phonesOnly }))} />}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="ai-difficulty">Difficulty</Label>
@@ -491,37 +484,34 @@ export default function AiCluesView() {
                 <Label htmlFor="ai-avoid">Topics to avoid</Label>
                 <Input id="ai-avoid" maxLength={1000} value={avoid} onChange={(e) => setSettings({ avoid: e.target.value })} placeholder="Politics, violence" />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ai-title">Game title</Label>
+                <Input id="ai-title" maxLength={100} value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="AI game" />
+              </div>
             </div>
           </details>
         </section>
 
-        <div className="space-y-4">
-          <h2 className={heading}>Jeopardy round</h2>
-          {tiles(0, 6)}
-        </div>
+        {draft.categories === 12 && <h2 className={heading}>Jeopardy round</h2>}
+        {tiles(0, 6)}
         {draft.categories === 12 && (
-          <div className="space-y-4">
+          <>
             <h2 className={heading}>Double Jeopardy round</h2>
             {tiles(6, 12)}
-          </div>
+          </>
         )}
-        <div className="space-y-4">
-          <h2 className={heading}>Final Jeopardy</h2>
-          <div className="mx-auto max-w-xl [&>div]:grid-cols-1">{tiles(rows.length - 1, rows.length)}</div>
-        </div>
+        <div className="mx-auto max-w-xl pt-2 [&>div]:grid-cols-1">{tiles(rows.length - 1, rows.length)}</div>
 
-        <div className="space-y-2 border-t pt-4 text-center">
-          {!!draft.cost && <p className="text-[0.9375rem] text-muted-foreground">This game has cost about ${draft.cost.toFixed(2)} in AI so far.</p>}
+        <details className="mx-auto max-w-xl">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 type-label text-studio-200 [&::-webkit-details-marker]:hidden">More <ChevronDownIcon className="size-5" aria-hidden /></summary>
           <div className="flex flex-wrap justify-center">
-            {ready && !running && (
-              <>
-                <Button variant="ghost" className="px-3" disabled={playing} onClick={() => navigate(`${root}/editor`, { state: { game: currentGame() } })}><PencilIcon /> Open in Editor</Button>
-                <Button variant="ghost" className="px-3" onClick={() => downloadGame(currentGame())}><DownloadIcon /> Download</Button>
-              </>
-            )}
+            <Button variant="ghost" className="px-3" onClick={() => setPicking({ row: null })}><HistoryIcon /> Past categories ({archive.length})</Button>
+            <Button variant="ghost" className="px-3" disabled={!ready || running || playing} onClick={() => navigate(`${root}/editor`, { state: { game: currentGame() } })}><PencilIcon /> Open in Editor</Button>
+            <Button variant="ghost" className="px-3" disabled={!ready || running} onClick={() => downloadGame(currentGame())}><DownloadIcon /> Download</Button>
             <Button variant="ghost" className="px-3" disabled={running} onClick={() => setConfirmReset(true)}><RotateCcwIcon /> Start over</Button>
           </div>
-        </div>
+          {!!draft.cost && <p className="pt-2 text-center text-[0.9375rem] text-muted-foreground">This game has cost about ${draft.cost.toFixed(2)} in AI so far.</p>}
+        </details>
       </div>
 
       {viewed && !editing && (

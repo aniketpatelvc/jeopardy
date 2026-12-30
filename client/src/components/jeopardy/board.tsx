@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
+import { Signature } from './signature';
 import { usd as money } from '@/utils/game';
 
 /**
@@ -146,6 +147,7 @@ export function ScoreStrip({
           >
             {stacked ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-[5cqh] px-[5cqw]">
+                <Signature id={p.id} name={p.name} className={cn('h-[34cqh] shrink-0', answering ? 'text-gold-ink' : 'text-white')}>
                 <span
                   className={cn(
                     'line-clamp-2 max-w-full text-center font-ui text-[min(21cqh,8cqw)] font-bold uppercase leading-[1.05] tracking-[0.06em] [overflow-wrap:anywhere]',
@@ -154,12 +156,14 @@ export function ScoreStrip({
                 >
                   {p.name}
                 </span>
+                </Signature>
                 <span className={cn('shrink-0 text-[min(40cqh,17cqw)] leading-none', answering ? 'text-gold-ink' : p.score < 0 ? 'text-incorrect-bright text-shadow-hard' : 'text-white text-shadow-hard')}>
                   {money(p.score)}
                 </span>
               </div>
             ) : (
               <div className="absolute inset-0 flex items-center justify-between gap-[3cqw] px-[4cqw]">
+                <Signature id={p.id} name={p.name} className={cn('h-[76cqh] flex-1', answering ? 'text-gold-ink' : 'text-white')}>
                 <span
                   className={cn(
                     'line-clamp-2 min-w-0 text-left font-ui text-[min(30cqh,8cqw)] font-bold uppercase leading-[1.05] tracking-[0.04em] [overflow-wrap:anywhere]',
@@ -168,6 +172,7 @@ export function ScoreStrip({
                 >
                   {p.name}
                 </span>
+                </Signature>
                 <span className={cn('shrink-0 text-[min(40cqh,14cqw)] leading-none', answering ? 'text-gold-ink' : p.score < 0 ? 'text-incorrect-bright text-shadow-hard' : 'text-white text-shadow-hard')}>
                   {money(p.score)}
                 </span>
@@ -368,7 +373,9 @@ export function StandingsScreen({
               )}
             >
               {p.score === lead && <span className="bg-gold-bright px-[1.2cqw] font-ui text-[3cqh] font-bold uppercase tracking-[0.18em] text-gold-ink">{flag}</span>}
-              <span className="line-clamp-2 max-w-full font-ui text-[4.6cqh] font-bold uppercase leading-[1.1] tracking-[0.06em] text-white [overflow-wrap:anywhere]">{p.name}</span>
+              <Signature id={p.id} name={p.name} className="h-[11cqh] text-white">
+                <span className="line-clamp-2 max-w-full font-ui text-[4.6cqh] font-bold uppercase leading-[1.1] tracking-[0.06em] text-white [overflow-wrap:anywhere]">{p.name}</span>
+              </Signature>
               <span className={cn('text-[9cqh] leading-none text-shadow-hard', p.score < 0 ? 'text-incorrect-bright' : 'text-white')}>{money(p.score)}</span>
             </div>
           ))}
@@ -387,7 +394,9 @@ export function StandingsScreen({
               )}
             >
               <span className="w-[8cqw] shrink-0 text-right text-[48cqh] leading-none text-studio-300">{ranked.filter((q) => q.score > p.score).length + 1}</span>
-              <span className="line-clamp-2 min-w-0 flex-1 font-ui text-[34cqh] font-bold uppercase leading-[1.05] tracking-[0.03em] text-white [overflow-wrap:anywhere]">{p.name}</span>
+              <Signature id={p.id} name={p.name} className="h-[78cqh] flex-1 text-white">
+                <span className="line-clamp-2 min-w-0 flex-1 font-ui text-[34cqh] font-bold uppercase leading-[1.05] tracking-[0.03em] text-white [overflow-wrap:anywhere]">{p.name}</span>
+              </Signature>
               <span className="flex shrink-0 flex-col items-end gap-[3cqh]">
                 <span className={cn('text-[48cqh] leading-none text-shadow-hard', p.score < 0 ? 'text-incorrect-bright' : 'text-white')}>{money(p.score)}</span>
                 {p.score === lead && <span className="bg-gold-bright px-[1.2cqw] font-ui text-[20cqh] font-bold uppercase leading-[1.5] tracking-[0.12em] text-gold-ink">{flag}</span>}

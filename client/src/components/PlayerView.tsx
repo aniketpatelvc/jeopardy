@@ -11,6 +11,8 @@ import { useNow } from '@/hooks/useMedia';
 import { useGame } from '../services/gameService';
 import { BuzzerStatus, GamePhase } from '../types';
 import type { Player } from '../types';
+import { Signature, SignaturePad } from './jeopardy/signature';
+import { SignName } from './SignName';
 import { BuzzPad } from './jeopardy/buzzer';
 import { Centered, Heading } from './jeopardy/phone';
 import { PhoneStage } from './PhoneGame';
@@ -282,6 +284,7 @@ function DailyDoubleView({ me }: { me: Player }) {
 const PlayerView: React.FC = () => {
   const { gameState: g, joinGame, rejoinAs, buzz, currentPlayerId, isConnected, notice, dismissNotice } = useGame();
   const [name, setName] = useState('');
+  const [ink, setInk] = useState('');
   const [q, setQ] = useState('');
   const [showReconnected, setShowReconnected] = useState(false);
   const [root, setRoot] = useState<HTMLDivElement | null>(null); // Sheets open inside the phone, not over the page
@@ -364,12 +367,16 @@ const PlayerView: React.FC = () => {
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim()) joinGame(name.trim());
+              if (name.trim()) joinGame(name.trim(), ink);
             }}
           >
             <div className="space-y-1.5">
               <Label htmlFor={`${uid}-name`}>Your name</Label>
               <Input id={`${uid}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="off" className="h-14 text-xl" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="type-label text-studio-200">Sign your podium (optional)</p>
+              <SignaturePad value={ink} onChange={setInk} />
             </div>
             <Button size="lg" className="w-full" type="submit" disabled={!isConnected || !name.trim()}>
               Join game
@@ -487,6 +494,7 @@ const PlayerView: React.FC = () => {
             <FlagIcon aria-hidden /> In control
           </Badge>
         )}
+        {!g.categories.length && <SignName me={player} />}
       </Centered>
     );
   } else {
@@ -500,7 +508,7 @@ const PlayerView: React.FC = () => {
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-studio-900 px-4 phone-landscape:h-12">
         <div className="min-w-0">
           <h1 className="truncate font-ui text-lg font-bold uppercase leading-none tracking-[0.06em]" title={player.name}>
-            {player.name}
+            <Signature id={player.id} name={player.name} left className="block h-7 w-28 text-white">{player.name}</Signature>
           </h1>
           <p className="mt-1 flex items-center gap-1.5 text-[0.8125rem] leading-none text-muted-foreground">
             {control && <FlagIcon className="size-3.5 text-gold-bright" aria-label="In control" />}

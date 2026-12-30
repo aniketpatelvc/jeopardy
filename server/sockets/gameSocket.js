@@ -175,6 +175,9 @@ function finalizeWinner(game, broadcast) {
   broadcast(game.gameId);
 }
 
+// A drawn name: strokes of "x,y" points on a 300 by 120 pad (client/src/utils/ink.ts). Nothing else is passed on to other screens.
+const isInk = ink => typeof ink === 'string' && ink.length <= 6000 && /^\d{1,3},\d{1,3}(?:[ ;]\d{1,3},\d{1,3})*$/.test(ink);
+
 module.exports = function(io, options) {
   const { revealMs = REVEAL_MS, random = randomInt, ...roomOptions } = options || {};
   const { bind, getGame, broadcast } = createRooms(io, createDefaultGameState, roomOptions);
@@ -208,9 +211,9 @@ module.exports = function(io, options) {
   }
 
   io.on('connection', (socket) => {
-    const { on, claim } = bind(socket);
+    const { on, claim, sign } = bind(socket);
 
-    on('player:join', ({ gameId, playerName }) => {
+    on('player:join', ({ gameId, playerName, signature }) => {
       const game = getGame(gameId);
       const name = typeof playerName === 'string' && playerName.trim();
       if (!name || name.length > 40) return socket.emit('player:joinFailed', { reason: 'Enter a name up to 40 characters.' });
@@ -224,7 +227,15 @@ module.exports = function(io, options) {
       };
       game.players.push(player);
       claim(player);
+      if (signature && isInk(signature)) sign(player.id, signature);
     });
+
+    // A player draws their name again, or clears it with an empty string
+    on('player:sign', ({ playerId, signature }) => {
+      if (signature === '' || isInk(signature)) sign(playerId, signature);
+    });
+
+    on('host:clearSignature', ({ playerId }) => sign(playerId, ''));
 
     on('player:rejoinAs', ({ gameId, playerId }) => {
       const player = getGame(gameId).players.find(p => p.id === playerId && !p.isConnected);
@@ -694,6 +705,7 @@ module.exports = function(io, options) {
         const removedPlayer = game.players[playerIndex];
         game.players.splice(playerIndex, 1);
         room.playerKeys.delete(playerId);
+        room.signatures.delete(playerId);
         
         // If removed player was active, clear active player
         if (game.activePlayerId === playerId) {

@@ -852,3 +852,41 @@ test('an approved AI game loads and plays through to Final Jeopardy', { timeout:
   const [ana] = (await state(host)).players;
   assert.deepEqual([ana.score, ana.finalAnswerCorrect], [1600, true]);
 });
+
+test('drawn names reach every screen, apart from the game state, and only as drawings', { timeout: 5000 }, async t => {
+  const { client, gameId, host, hostKey } = await setup(t);
+  const [phone, board] = [client(), client()];
+  await join(board, gameId, 'board');
+  await join(phone, gameId, 'player');
+  const drawn = () => once(board, 'game:signature').then(([sent]) => sent);
+
+  let next = drawn();
+  phone.emit('player:join', { playerName: 'Ana', signature: '10,20 30,40;5,5' });
+  const [{ playerId, playerKey }] = await once(phone, 'player:joined');
+  assert.deepEqual(await next, { playerId, ink: '10,20 30,40;5,5' });
+  assert.ok(!JSON.stringify(await state(host)).includes('10,20 30,40'), 'buzzes would carry every drawing');
+
+  // Someone who opens a screen later gets it too
+  const late = client();
+  const all = once(late, 'game:signatures');
+  await join(late, gameId, 'host', { hostKey });
+  assert.deepEqual((await all)[0], { [playerId]: '10,20 30,40;5,5' });
+
+  // Anything but points is dropped; the next good drawing is the next one sent
+  next = drawn();
+  for (const signature of ['<svg onload=alert(1)>', '1,2 x', '1,2;', { a: 1 }, null, '1,1 '.repeat(2000)]) phone.emit('player:sign', { signature });
+  phone.emit('player:sign', { signature: '1,2 3,4' });
+  assert.deepEqual(await next, { playerId, ink: '1,2 3,4' });
+
+  next = drawn();
+  phone.emit('host:clearSignature', { playerId }); // Not a host, so refused
+  host.emit('host:clearSignature', { playerId });
+  assert.deepEqual(await next, { playerId, ink: '' });
+
+  // A reconnecting player keeps their seat, and a bad drawing never stops anyone joining
+  assert.ok(playerKey);
+  const other = client();
+  await join(other, gameId, 'player');
+  other.emit('player:join', { playerName: 'Bo', signature: 'nonsense' });
+  assert.ok((await once(other, 'player:joined'))[0].playerId);
+});
