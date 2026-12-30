@@ -54,12 +54,13 @@ jeopardy/
   - `GET /api/ai/status` - `{ ready, model, limit, left }`
   - `POST /api/ai/jobs` - Start writing categories; answers at once with a job id
   - `GET /api/ai/jobs/:id` - Progress and finished clues, per category
-  - `GET /media/*` - Proxy external media
 - **index.js** - Root handlers
   - `GET /` - Info page pointing to React app
   - `GET /partials/:name` - Legacy stub (404)
 
 ### `/server/lib/` - Helpers
+- **clueAI.js** - Writes and checks clues
+- **hostAuth.js** - The host passcode
 
 ### `/server/sockets/` - Socket.IO Handlers
 - **gameSocket.js** - Real-time game management
