@@ -155,7 +155,7 @@ See [build metadata](../DOCKER.md#build-metadata) and the [tag release process](
 
 Expected output:
 ```
-🐳 Testing Docker Build for Jeopardy Pro
+🐳 Testing Docker Build for Patel Jeopardy
 ==========================================
 
 Building Docker image... ✓ PASS

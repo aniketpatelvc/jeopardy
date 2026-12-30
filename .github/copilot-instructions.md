@@ -1,7 +1,7 @@
-# Jeopardy Pro - AI Copilot Instructions
+# Patel Jeopardy - AI Copilot Instructions
 
 ## Project Overview
-**Jeopardy Pro** is a full-stack application for hosting and playing Jeopardy! games. It consists of:
+**Patel Jeopardy** is a full-stack application for hosting and playing Jeopardy! games. It consists of:
 - **Backend**: Node.js/Express server (`app.js`) serving REST API and WebSocket events
 - **Frontend**: React 18 + TypeScript + Vite (`client/src/`) with four distinct interfaces
 - **Data Sources**: Clues are written by Claude through `/api/ai` (`server/lib/clueAI.js`). The server stores no games.

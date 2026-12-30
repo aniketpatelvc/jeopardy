@@ -1,4 +1,4 @@
-# 🎮 Jeopardy Pro v2 - Quick Reference
+# 🎮 Patel Jeopardy v2 - Quick Reference
 
 ## 🚀 Start Servers
 

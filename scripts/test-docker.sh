@@ -4,7 +4,7 @@
 
 set -e
 
-echo "🐳 Testing Docker Build for Jeopardy Pro"
+echo "🐳 Testing Docker Build for Patel Jeopardy"
 echo "========================================"
 echo ""
 

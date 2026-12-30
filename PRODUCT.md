@@ -36,7 +36,7 @@ A self-hosted, no-account practice game that reproduces the structure and timing
 
 ## Brand Commitments
 
-The product is a fan-style practice tool. Its name stays "Jeopardy Pro", as in the app title and README. It carries no official affiliation and uses only original artwork and open-licensed fonts.
+The product is a fan-style practice tool. Its name stays "Patel Jeopardy", as in the app title and README. It carries no official affiliation and uses only original artwork and open-licensed fonts.
 
 ## Evidence on Hand
 
