@@ -22,7 +22,6 @@ import {
 import { markPlayed, parseArchive, pastAnswers, syncArchive, toRow, type SavedCategory } from '@/utils/aiArchive';
 import { Page, StatusLine } from './admin/Page';
 import { ActionBar } from './host/parts';
-import { fillBlanks } from '@/utils/ideas';
 import { PasscodeDialog } from './PasscodeDialog';
 import { RoomModeChoice } from './RoomMode';
 import { SavedCategories } from './SavedCategories';
@@ -280,8 +279,6 @@ export default function AiCluesView() {
   const { missing, review, ready } = openWork(draft);
   const running = starting || !!draft.job;
   const unwritten = rows.filter((row) => !hasClues(row));
-  const isBlank = (row: AiRow) => !row.name.trim() && !row.personal;
-  const nextUp = unwritten.filter((row) => isBlank(row) || !rowProblem(row));
   const setSettings = (patch: Partial<AiSettings>) => setDraft((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
 
   const loadStatus = React.useCallback(() => {
@@ -324,28 +321,21 @@ export default function AiCluesView() {
     };
   }, [jobId, locked, setDraft]);
 
-  async function generate(targets: AiJob['targets'], from = draft) {
+  async function generate(targets: AiJob['targets']) {
     setError('');
     setStarting(true);
     try {
-      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(from, targets, pastAnswers(archive)) });
+      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(draft, targets, pastAnswers(archive)) });
       setProgress([]);
       setDraft((d) => ({ ...targets.reduce((next, { row }) => patchRow(next, row, { error: null, note: null }), d), job: { id, targets } }));
       setStatus((s) => s && { ...s, left });
       if (!status) loadStatus();
     } catch (err) {
-      if (needsPasscode(err)) setRetry(() => () => generate(targets, from));
+      if (needsPasscode(err)) setRetry(() => () => generate(targets));
       else setError(message(err));
     } finally {
       setStarting(false);
     }
-  }
-
-  /** Name whatever was left blank, then write everything that is missing. */
-  function writeAll() {
-    const named = fillBlanks(draft, archive.map((c) => c.name));
-    setDraft(named);
-    void generate(nextUp.map((row) => ({ row: row.id })), named);
   }
 
   async function play() {
@@ -383,15 +373,21 @@ export default function AiCluesView() {
   };
 
   const { difficulty, ages, avoid } = draft.settings;
-  const unnamed = unwritten.length - nextUp.length;
+  const unnamed = unwritten.filter((row) => rowProblem(row)).length; // Or family facts still to type
   const written = rows.length - unwritten.length;
   // One button at a time: write, then review, then play
   const bar = running
     ? { note: `${written} of ${rows.length} written. You can lock your phone; the writing carries on.`, button: <Button size="xl" className="w-full" loading>Writing…</Button> }
-    : nextUp.length
+    : unwritten.length
       ? {
-          note: unnamed ? `${plural(unnamed, 'category', 'categories')} still ${unnamed === 1 ? 'needs' : 'need'} a name or facts.` : nextUp.some(isBlank) ? 'Name your categories. Blank ones get a surprise.' : status && status.left < 10 && `${status.left} of ${status.limit} generations left today.`,
-          button: <Button size="xl" className="w-full" onClick={writeAll}><SparklesIcon /> {written ? `Write ${plural(nextUp.length, 'category', 'categories')}` : 'Write my game'}</Button>,
+          note: unnamed
+            ? `Name all ${draft.categories} categories and Final. ${unnamed} to go.`
+            : status && status.left < 10 && `${status.left} of ${status.limit} generations left today.`,
+          button: (
+            <Button size="xl" className="w-full" disabled={!!unnamed} onClick={() => generate(unwritten.map((row) => ({ row: row.id })))}>
+              <SparklesIcon /> {written ? `Write ${plural(unwritten.length, 'category', 'categories')}` : 'Write my game'}
+            </Button>
+          ),
         }
       : review
         ? { note: 'Claude could not confirm these. Approve, edit or replace each one.', button: <Button size="xl" className="w-full" onClick={() => nextReview(-1)}>Review {plural(review, 'clue')}</Button> }
