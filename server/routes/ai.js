@@ -34,6 +34,8 @@ function askClaude(params) {
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
+const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+
 /** Read a request body into clean items, or return { error }. */
 function readRequest(body) {
   const items = Array.isArray(body?.items) ? body.items : [];
@@ -44,6 +46,7 @@ function readRequest(body) {
       id: text(raw?.id, 40),
       name: text(raw?.name, 100),
       prompt: text(raw?.prompt, 1000),
+      difficulty: DIFFICULTIES.includes(raw?.difficulty) ? raw.difficulty : 'Medium',
       facts: text(raw?.facts, 6000),
       personal: raw?.personal === true,
       final: raw?.final === true
@@ -59,11 +62,8 @@ function readRequest(body) {
     }
     clean.push(item);
   }
-  const settings = {
-    difficulty: text(body.settings?.difficulty, 100)
-  };
   const used = (Array.isArray(body.used) ? body.used : []).slice(0, 300).map(answer => text(answer, 300)).filter(Boolean);
-  return { items: clean, settings, used };
+  return { items: clean, used };
 }
 
 function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env, now = Date.now, log = console } = {}) {
@@ -108,7 +108,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
       }
     });
     try {
-      entry.clues = await writer.generate(item, job.settings, job.used, (step, error) => {
+      entry.clues = await writer.generate(item, job.used, (step, error) => {
         if (step !== 'unchecked') { entry.step = step; return; }
         log.warn(`[ai] A check did not finish: ${error?.name} ${error?.status ?? ''}`);
         entry.note = `The check did not finish, so look these over. ${explain(error)}`;
@@ -136,7 +136,7 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
     if (!env.ANTHROPIC_API_KEY) {
       return res.status(503).json({ error: 'AI is not set up. Add ANTHROPIC_API_KEY to the server settings.' });
     }
-    const { error, items, settings, used } = readRequest(req.body);
+    const { error, items, used } = readRequest(req.body);
     if (error) return res.status(400).json({ error });
     if (items.length > left()) {
       return res.status(429).json({ error: `Today's limit leaves ${left()} generation${left() === 1 ? '' : 's'}, and this needs ${items.length}. The limit resets at midnight UTC.` });
@@ -146,7 +146,6 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
       if (now() - job.touched > KEEP_MS && job.items.every(i => i.status === 'done' || i.status === 'failed')) jobs.delete(id);
     }
     const job = {
-      settings,
       used: new Map(used.map(answer => [answerKey(answer), answer])),
       items: items.map(({ id }) => ({ id, status: 'waiting', step: null, cost: 0 })),
       touched: now()

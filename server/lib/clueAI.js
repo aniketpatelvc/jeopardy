@@ -94,7 +94,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
     ...extra
   });
 
-  async function write(item, settings, { count, keep = [], avoid = [], fix = [], slot }) {
+  async function write(item, { count, keep = [], avoid = [], fix = [], slot }) {
     const personal = item.personal;
     const system = [
       'You write clues for a home game of Jeopardy!. Each clue is a short statement (at most 35 words) and the answer is the name or thing it describes, without "What is".',
@@ -102,7 +102,8 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       personal
         ? 'This is a personal category. Use ONLY the facts the host typed. Never add, guess or embellish a detail, and never use outside knowledge about these people.'
         : 'Use well-documented facts you are certain of, that a web search can confirm. Avoid facts that change over time (records, office holders, populations, "current" or "latest" anything). If you must use one, put the date in the clue.',
-      'Follow the host\'s category prompt and difficulty.'
+      'Follow the host\'s category prompt.',
+      'The difficulty sets the level of the whole category: Easy is common knowledge most adults have, Medium takes some general knowledge, Hard needs real knowledge of the subject. Order the clues within that level.'
     ].join('\n');
     const order = item.final
       ? 'Write 1 Final Jeopardy clue: harder than a normal clue, but solvable by reasoning from its hints.'
@@ -115,7 +116,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       today: today(),
       category: item.name,
       category_prompt: item.prompt,
-      difficulty: settings.difficulty,
+      difficulty: item.difficulty,
       ...(personal && { facts_from_host: item.facts }),
       answers_already_used: avoid,
       ...(keep.length && { other_clues_in_category: keep.map(({ clue, answer }) => ({ clue, answer })) }),
@@ -202,7 +203,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
    * `used` is a Map of answer key -> answer for the whole board. It is shared by items running side by side, and
    * claims are made in the same tick as the check, so two categories cannot both keep one answer.
    */
-  async function generate(item, settings, used = new Map(), onStep = () => {}) {
+  async function generate(item, used = new Map(), onStep = () => {}) {
     const count = item.final || item.slot ? 1 : CLUES_PER_CATEGORY;
     const keep = item.slot ? item.keep : [];
     const clues = Array(count).fill(null);
@@ -224,7 +225,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
     const all = clues.map((_, i) => i);
 
     onStep('writing');
-    (await write(item, settings, { count, keep, avoid: [...used.values()], slot: item.slot })).forEach((c, i) => place(i, c));
+    (await write(item, { count, keep, avoid: [...used.values()], slot: item.slot })).forEach((c, i) => place(i, c));
 
     // From here on there are clues worth keeping, so a failed call leaves them for the host to review.
     try {
@@ -233,7 +234,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
       const failed = all.filter(i => clues[i].problem);
       if (failed.length) {
         onStep('rewriting');
-        const rewritten = await write(item, settings, {
+        const rewritten = await write(item, {
           count: failed.length,
           slot: item.slot,
           keep: [...keep, ...sound(all).map(i => clues[i])],

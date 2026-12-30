@@ -96,3 +96,10 @@ test('a draft survives a reload, and a broken one starts fresh', () => {
   assert.deepEqual(parseDraft(JSON.stringify(draft)), draft);
   for (const bad of [null, '', '{', '{"version":0}']) assert.equal(activeRows(parseDraft(bad)).length, 7);
 });
+
+test('each category carries its own difficulty, and an older draft keeps the one it had', () => {
+  const draft = patchRow(filledDraft(6), 'c2', { difficulty: 'Hard' });
+  assert.deepEqual(jobRequest(draft, [{ row: 'c1' }, { row: 'c2' }]).items.map(i => i.difficulty), ['Medium', 'Hard']);
+  const old = { ...draft, settings: { difficulty: 'Easy' }, rows: draft.rows.map(({ difficulty, ...row }) => row) };
+  assert.ok(parseDraft(JSON.stringify(old)).rows.every(row => row.difficulty === 'Easy'));
+});

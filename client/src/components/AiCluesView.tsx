@@ -15,7 +15,7 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 import { useGame, useLibraryRoot } from '@/services/gameService';
 import { getAiStatus, hostFetch, HostApiError, needsPasscode, savedPasscode, type AiStatus } from '@/services/hostApi';
 import {
-  activeRows, applyJob, buildGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
+  DIFFICULTIES, activeRows, applyJob, buildGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
   type AiClue, type AiDraft, type AiJob, type AiJobItem, type AiRow, type ClueStatus,
 } from '@/utils/aiGame';
 import { markPlayed, parseArchive, pastAnswers, syncArchive, toRow, type SavedCategory } from '@/utils/aiArchive';
@@ -47,7 +47,7 @@ const sourceName = (url: string) => {
 };
 
 type Step = 'screen' | 'game' | 'categories';
-const TITLES: Record<Step, string> = { screen: 'TV or phones?', game: 'Pick your game', categories: 'Your categories' };
+const TITLES: Record<Step, string> = { screen: 'TV or phones?', game: 'How long?', categories: 'Your categories' };
 
 /** A big square to tap. Choosing is the next step, so there is no button to press after it. */
 function Choice({ icon, title, onPick, children }: { icon: React.ReactNode; title: string; onPick: () => void; children: React.ReactNode }) {
@@ -157,6 +157,11 @@ function CategoryTile({ row, title, values, target, progress, running, onChange,
   const problem = rowProblem(row);
   const busy = !!target;
   const written = hasClues(row);
+  const level = (
+    <ToggleGroup type="single" className="flex w-full" value={row.difficulty} aria-label={`${title} difficulty`} disabled={busy} onValueChange={(difficulty) => difficulty && onChange({ difficulty })}>
+      {DIFFICULTIES.map((d) => <ToggleGroupItem key={d} value={d} className="min-w-0 border-transparent bg-board-cell px-2 text-base text-studio-200 not-first:ml-1 first:rounded-none last:rounded-none data-[state=on]:border-white data-[state=on]:bg-board-cell data-[state=on]:text-white">{d}</ToggleGroupItem>)}
+    </ToggleGroup>
+  );
   const note = busy
     ? progress?.status === 'working' ? STEPS[progress.step ?? ''] ?? 'Starting…' : 'Waiting its turn…'
     : [row.personal && 'Family facts', row.prompt.trim()].filter(Boolean).join(' · ');
@@ -182,6 +187,7 @@ function CategoryTile({ row, title, values, target, progress, running, onChange,
           <EllipsisIcon />
         </Button>
       </div>
+      {!written && !busy && level}
       {(written || busy) && (
         <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
           {values.map((value, i) => {
@@ -212,9 +218,15 @@ function CategoryTile({ row, title, values, target, progress, running, onChange,
       {row.note && !busy && <div className="bg-studio-900 p-2"><StatusLine tone="warn" onDismiss={() => onChange({ note: null })}>{row.note}</StatusLine></div>}
       {open && !busy && (
         <div id={panel} className="space-y-4 bg-studio-900 p-3">
+          {written && (
+            <div className="space-y-1.5">
+              <p className="type-label text-studio-200">Difficulty when rewritten</p>
+              {level}
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor={`${row.id}-prompt`}>Notes for the AI</Label>
-            <Input id={`${row.id}-prompt`} maxLength={1000} autoComplete="off" value={row.prompt} onChange={(e) => onChange({ prompt: e.target.value })} placeholder="Easy, no actors" />
+            <Input id={`${row.id}-prompt`} maxLength={1000} autoComplete="off" value={row.prompt} onChange={(e) => onChange({ prompt: e.target.value })} placeholder="Songs only, no actors" />
           </div>
           <div className="flex min-h-11 items-center gap-3">
             <Switch id={`${row.id}-personal`} checked={row.personal} onCheckedChange={(personal) => onChange({ personal })} />
@@ -367,7 +379,7 @@ export default function AiCluesView() {
       saveArchive(markPlayed(syncArchive(archive, draft, Date.now()), rows.map((row) => row.entry), Date.now()));
       // The next game starts from empty categories. Written now, because leaving the page skips the usual save.
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...newDraft(), categories: draft.categories, settings: draft.settings, phonesOnly: draft.phonesOnly }));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...newDraft(), categories: draft.categories, phonesOnly: draft.phonesOnly }));
       } catch {
         // The old draft stays, which is harmless
       }
@@ -452,11 +464,7 @@ export default function AiCluesView() {
           </Button>
         )
       }
-      footer={step === 'screen' ? undefined : step === 'game' ? (
-        <ActionBar>
-          <Button size="xl" className="mx-auto flex w-full max-w-xl" onClick={() => go('categories')}>Next: categories <ChevronRightIcon /></Button>
-        </ActionBar>
-      ) : (
+      footer={step !== 'categories' ? undefined : (
         <ActionBar>
           <div className="mx-auto max-w-xl space-y-2">
             {error && <StatusLine tone="error" onDismiss={() => setError('')}>{error}</StatusLine>}
@@ -488,21 +496,12 @@ export default function AiCluesView() {
         )}
 
         {step === 'game' && (
-          <div className="mx-auto max-w-xl space-y-8">
-            <section className="space-y-2">
-              <h2 className="type-label text-lg text-studio-200">How long?</h2>
-              <ToggleGroup type="single" className="flex w-full" value={String(draft.categories)} aria-label="Game length" onValueChange={(v) => v && setDraft((d) => ({ ...d, categories: v === '12' ? 12 : 6 }))}>
-                <ToggleGroupItem value="6">6 categories</ToggleGroupItem>
-                <ToggleGroupItem value="12">12 categories</ToggleGroupItem>
-              </ToggleGroup>
-              <p className="text-base leading-snug text-muted-foreground">{draft.categories === 12 ? 'Two rounds, then Final Jeopardy, like the show.' : 'One round, then Final Jeopardy.'}</p>
-            </section>
-            <section className="space-y-2">
-              <h2 className="type-label text-lg text-studio-200">How hard?</h2>
-              <ToggleGroup type="single" className="flex w-full" value={draft.settings.difficulty} aria-label="Difficulty" onValueChange={(difficulty) => difficulty && setDraft((d) => ({ ...d, settings: { difficulty } }))}>
-                {['Easy', 'Medium', 'Hard'].map((d) => <ToggleGroupItem key={d} value={d}>{d}</ToggleGroupItem>)}
-              </ToggleGroup>
-            </section>
+          <div className="mx-auto grid max-w-xl gap-1 bg-grout p-1">
+            {([6, 12] as const).map((categories) => (
+              <Choice key={categories} icon={<span className="w-14 shrink-0 text-center font-display text-6xl leading-none text-gold text-shadow-hard" aria-hidden>{categories}</span>} title={`${categories} categories`} onPick={() => { setDraft((d) => ({ ...d, categories })); go('categories'); }}>
+                {categories === 6 ? 'One round, then Final Jeopardy.' : 'Two rounds, then Final Jeopardy, like the show.'}
+              </Choice>
+            ))}
           </div>
         )}
 
