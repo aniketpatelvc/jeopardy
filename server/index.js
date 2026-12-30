@@ -5,9 +5,7 @@
 
 var express = require('express'),
   routes = require('./routes'),
-  api = require('./routes/api'),
   ai = require('./routes/ai'),
-  hostAuth = require('./lib/hostAuth'),
   version = require('./version').getVersion(),
   path = require('path');
 
@@ -73,16 +71,7 @@ app.get('/api/join-address', function(req, res) {
   const lan = addresses.find(ip => !ip.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip.address));
   res.json({ lan: lan?.address });
 });
-app.get('/api/seasons', api.seasons);
-app.get('/api/seasons/:id', api.season);
-app.get('/api/games/:id/status', api.gameStatus);
-app.get('/api/games/:id', api.game);
-app.post('/api/games', hostAuth.requireHost, api.saveGame);
-app.delete('/api/games/:id', hostAuth.requireHost, api.deleteGame);
 app.use('/api/ai', ai.createAiRouter());
-
-// J-Archive proxy
-app.get('/media/*', require('./routes/proxy'));
 
 // Fallback when the React build isn't installed in public/
 app.get('/', routes.index);

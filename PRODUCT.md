@@ -8,13 +8,13 @@ web
 
 ## Users
 
-- **The host (and tinkerer).** One person at a laptop or phone who runs the game: loads a game, opens clues, arms the buzzers, judges responses, handles Daily Doubles and Final Jeopardy, and fixes scores. They also pick or build games in the seasons browser and the editor. They are reading the host screen under time pressure while talking, often with a phone or tablet in hand.
+- **The host (and tinkerer).** One person at a laptop or phone who runs the game: loads a game, opens clues, arms the buzzers, judges responses, handles Daily Doubles and Final Jeopardy, and fixes scores. They also name the categories that AI writes clues for. They are reading the host screen under time pressure while talking, often with a phone or tablet in hand.
 - **Contestants.** Friends, family or study-group members playing from their own phones, using the buzzer, wager and Final Jeopardy answer screens.
 - **The room.** A shared display (TV, projector or second monitor) running the board view, read from across a room. Optional: a game can run phones-only, with no shared display, for a video call or a room without a screen.
 
 ## Product Purpose
 
-A practice simulator for Jeopardy!-style games. It loads real archived games (J! Archive), custom games built in the editor, and runs them live over Socket.IO with a host console, phone buzzers and an audience board. Success is a practice session that feels like the real format (board, clue reveal, buzzing, Daily Doubles, Final Jeopardy) without the host fighting the software.
+A practice simulator for Jeopardy!-style games. The host names categories, AI writes and checks the clues, and the app runs the game live over Socket.IO with a host console, phone buzzers and an audience board. Success is a practice session that feels like the real format (board, clue reveal, buzzing, Daily Doubles, Final Jeopardy) without the host fighting the software.
 
 ## Positioning
 
@@ -23,7 +23,7 @@ A self-hosted, no-account practice game that reproduces the structure and timing
 ## Operating Context
 
 - The host console, player phones and the audience board are three separate browser views of one live game. In a phones-only room the phones show the board, the clue and the correct response themselves, and the audience board is optional.
-- Games come from J! Archive seasons and episodes or from the in-app editor. Clue text, category names, media and comments come from archive data and are often long.
+- Games come from one page: name categories, write, play. There is no game library or full editor, on purpose.
 - The audience board is shown on a distant screen; phones are held in one hand. A player's phone only ever receives the clue that is open, never the clues still to come or where the Daily Doubles are.
 - Runs in Docker or on a local network; deployed builds are served by the Node server.
 
@@ -41,7 +41,7 @@ The product is a fan-style practice tool. Its name stays "Jeopardy Pro", as in t
 ## Evidence on Hand
 
 - Public reference pages: https://www.jeopardy.com/play/j6 and https://www.jeopardy.com/jbuzz/behind-scenes/what-season-43-inside-jeopardy (research notes are summarised in `DESIGN.md`).
-- Real archive games are fetched at runtime; this repo carries no screenshots of the real show and none should be fabricated.
+- This repo carries no screenshots of the real show and none should be fabricated.
 
 ## Product Principles
 

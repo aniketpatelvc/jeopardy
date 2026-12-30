@@ -816,16 +816,12 @@ test('with player picks on, the player who starts a round in control picks its f
 
 test('an approved AI game loads and plays through to Final Jeopardy', { timeout: 5000 }, async t => {
   const { newDraft, buildGame } = await import('../../client/src/utils/aiGame.ts');
-  const { convertLegacyGame } = await import('../../client/src/utils/legacyGameConverter.ts');
   const draft = newDraft();
   draft.rows.forEach(row => {
     row.name = `Category ${row.id}`;
     row.clues = Array.from({ length: row.id === 'final' ? 1 : 5 }, (_, i) => ({ clue: `Clue ${row.id} ${i}`, answer: `Response ${row.id} ${i}`, source: null, status: 'approved', reason: null }));
   });
-  // The same steps the browser takes: through the saved file, then split into rounds
-  const categories = convertLegacyGame(JSON.parse(JSON.stringify(buildGame(draft))));
-  const from = prefix => categories.filter(c => c.id.startsWith(prefix));
-  const rounds = { JEOPARDY: from('j-'), DOUBLE_JEOPARDY: from('dj-'), FINAL_JEOPARDY: from('fj-') };
+  const { rounds } = buildGame(draft);
 
   const { client, gameId, host } = await setup(t);
   const phone = client();

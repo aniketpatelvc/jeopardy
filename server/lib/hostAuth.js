@@ -1,5 +1,5 @@
 /*
- * The host passcode. Every route that spends money or changes saved games goes through requireHost.
+ * The host passcode. Every route that spends money goes through requireHost.
  * The passcode comes from the HOST_PASSCODE environment variable; without one those routes stay closed.
  */
 const { createHash, timingSafeEqual } = require('node:crypto');

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, PlayIcon, RefreshCwIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,12 +16,13 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 import { useGame, useLibraryRoot } from '@/services/gameService';
 import { getAiStatus, hostFetch, HostApiError, needsPasscode, savedPasscode, type AiStatus } from '@/services/hostApi';
 import {
-  activeRows, applyJob, buildGame, downloadGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
+  activeRows, applyJob, buildGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
   type AiClue, type AiDraft, type AiJob, type AiJobItem, type AiRow, type AiSettings, type ClueStatus,
 } from '@/utils/aiGame';
 import { markPlayed, parseArchive, pastAnswers, syncArchive, toRow, type SavedCategory } from '@/utils/aiArchive';
 import { Page, StatusLine } from './admin/Page';
 import { ActionBar } from './host/parts';
+import { fillBlanks } from '@/utils/ideas';
 import { PasscodeDialog } from './PasscodeDialog';
 import { RoomModeChoice } from './RoomMode';
 import { SavedCategories } from './SavedCategories';
@@ -261,10 +262,9 @@ function EditClueDialog({ clue, onClose, onSave }: { clue: AiClue; onClose: () =
 export default function AiCluesView() {
   const root = useLibraryRoot();
   const navigate = useNavigate();
-  const { loadGameFromApi } = useGame();
+  const { loadGame } = useGame();
   const { draft, setDraft, saved, archive, saveArchive } = useDraft();
   const [playing, setPlaying] = React.useState(false);
-  const built = React.useRef<{ draft: AiDraft; game: ReturnType<typeof buildGame> } | null>(null);
   const [picking, setPicking] = React.useState<{ row: string | null } | null>(null); // The archive is open, for this row
   const [status, setStatus] = React.useState<AiStatus | null>(null);
   const [error, setError] = React.useState('');
@@ -280,7 +280,8 @@ export default function AiCluesView() {
   const { missing, review, ready } = openWork(draft);
   const running = starting || !!draft.job;
   const unwritten = rows.filter((row) => !hasClues(row));
-  const nextUp = unwritten.filter((row) => !rowProblem(row));
+  const isBlank = (row: AiRow) => !row.name.trim() && !row.personal;
+  const nextUp = unwritten.filter((row) => isBlank(row) || !rowProblem(row));
   const setSettings = (patch: Partial<AiSettings>) => setDraft((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
 
   const loadStatus = React.useCallback(() => {
@@ -323,35 +324,35 @@ export default function AiCluesView() {
     };
   }, [jobId, locked, setDraft]);
 
-  async function generate(targets: AiJob['targets']) {
+  async function generate(targets: AiJob['targets'], from = draft) {
     setError('');
     setStarting(true);
     try {
-      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(draft, targets, pastAnswers(archive)) });
+      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(from, targets, pastAnswers(archive)) });
       setProgress([]);
       setDraft((d) => ({ ...targets.reduce((next, { row }) => patchRow(next, row, { error: null, note: null }), d), job: { id, targets } }));
       setStatus((s) => s && { ...s, left });
       if (!status) loadStatus();
     } catch (err) {
-      if (needsPasscode(err)) setRetry(() => () => generate(targets));
+      if (needsPasscode(err)) setRetry(() => () => generate(targets, from));
       else setError(message(err));
     } finally {
       setStarting(false);
     }
   }
 
-  /** The built game, the same one each time until the draft changes, so trying again does not save a second copy. */
-  function currentGame() {
-    if (built.current?.draft !== draft) built.current = { draft, game: buildGame(draft) };
-    return built.current.game;
+  /** Name whatever was left blank, then write everything that is missing. */
+  function writeAll() {
+    const named = fillBlanks(draft, archive.map((c) => c.name));
+    setDraft(named);
+    void generate(nextUp.map((row) => ({ row: row.id })), named);
   }
 
   async function play() {
     setError('');
     setPlaying(true);
     try {
-      const { id } = await hostFetch<{ id: string }>('/api/games', { method: 'POST', body: currentGame() });
-      const code = await loadGameFromApi(id, { phonesOnly: !!draft.phonesOnly });
+      const code = await loadGame(buildGame(draft), { phonesOnly: !!draft.phonesOnly });
       saveArchive(markPlayed(syncArchive(archive, draft, Date.now()), rows.map((row) => row.entry), Date.now()));
       // The next game starts from empty categories. Written now, because leaving the page skips the usual save.
       try {
@@ -359,10 +360,9 @@ export default function AiCluesView() {
       } catch {
         // The old draft stays, which is harmless
       }
-      navigate(root || `/host/${code}`);
+      navigate(root || `/host/${code}`, { state: { invite: !root } });
     } catch (err) {
-      if (needsPasscode(err)) setRetry(() => play);
-      else setError(message(err));
+      setError(message(err));
       setPlaying(false);
     }
   }
@@ -390,14 +390,14 @@ export default function AiCluesView() {
     ? { note: `${written} of ${rows.length} written. You can lock your phone; the writing carries on.`, button: <Button size="xl" className="w-full" loading>Writing…</Button> }
     : nextUp.length
       ? {
-          note: unnamed ? `${plural(unnamed, 'category', 'categories')} still ${unnamed === 1 ? 'needs' : 'need'} a name or facts.` : status && status.left < 10 && `${status.left} of ${status.limit} generations left today.`,
-          button: <Button size="xl" className="w-full" onClick={() => generate(nextUp.map((row) => ({ row: row.id })))}><SparklesIcon /> Write {plural(nextUp.length, 'category', 'categories')}</Button>,
+          note: unnamed ? `${plural(unnamed, 'category', 'categories')} still ${unnamed === 1 ? 'needs' : 'need'} a name or facts.` : nextUp.some(isBlank) ? 'Name your categories. Blank ones get a surprise.' : status && status.left < 10 && `${status.left} of ${status.limit} generations left today.`,
+          button: <Button size="xl" className="w-full" onClick={writeAll}><SparklesIcon /> {written ? `Write ${plural(nextUp.length, 'category', 'categories')}` : 'Write my game'}</Button>,
         }
       : review
         ? { note: 'Claude could not confirm these. Approve, edit or replace each one.', button: <Button size="xl" className="w-full" onClick={() => nextReview(-1)}>Review {plural(review, 'clue')}</Button> }
         : ready
           ? { note: root ? 'This replaces the game in the room. Players stay in, with scores reset to $0.' : 'Opens a room for your players to join.', button: <Button size="xl" className="w-full" loading={playing} onClick={play}>{!playing && <PlayIcon />} Play this game</Button> }
-          : { note: unnamed === rows.length ? 'Type a name in each square to start.' : `${plural(missing, 'category', 'categories')} still ${missing === 1 ? 'needs' : 'need'} a name or facts.`, button: <Button size="xl" className="w-full" disabled><SparklesIcon /> Write clues</Button> };
+          : { note: `${plural(missing, 'category', 'categories')} still ${missing === 1 ? 'needs' : 'need'} a name or facts.`, button: <Button size="xl" className="w-full" disabled><SparklesIcon /> Write clues</Button> };
 
   const tiles = (from: number, to: number) => (
     <div className="grid items-start gap-2 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
@@ -484,10 +484,6 @@ export default function AiCluesView() {
                 <Label htmlFor="ai-avoid">Topics to avoid</Label>
                 <Input id="ai-avoid" maxLength={1000} value={avoid} onChange={(e) => setSettings({ avoid: e.target.value })} placeholder="Politics, violence" />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ai-title">Game title</Label>
-                <Input id="ai-title" maxLength={100} value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="AI game" />
-              </div>
             </div>
           </details>
         </section>
@@ -502,16 +498,11 @@ export default function AiCluesView() {
         )}
         <div className="mx-auto max-w-xl pt-2 [&>div]:grid-cols-1">{tiles(rows.length - 1, rows.length)}</div>
 
-        <details className="mx-auto max-w-xl">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 type-label text-studio-200 [&::-webkit-details-marker]:hidden">More <ChevronDownIcon className="size-5" aria-hidden /></summary>
-          <div className="flex flex-wrap justify-center">
-            <Button variant="ghost" className="px-3" onClick={() => setPicking({ row: null })}><HistoryIcon /> Past categories ({archive.length})</Button>
-            <Button variant="ghost" className="px-3" disabled={!ready || running || playing} onClick={() => navigate(`${root}/editor`, { state: { game: currentGame() } })}><PencilIcon /> Open in Editor</Button>
-            <Button variant="ghost" className="px-3" disabled={!ready || running} onClick={() => downloadGame(currentGame())}><DownloadIcon /> Download</Button>
-            <Button variant="ghost" className="px-3" disabled={running} onClick={() => setConfirmReset(true)}><RotateCcwIcon /> Start over</Button>
-          </div>
-          {!!draft.cost && <p className="pt-2 text-center text-[0.9375rem] text-muted-foreground">This game has cost about ${draft.cost.toFixed(2)} in AI so far.</p>}
-        </details>
+        <div className="flex flex-wrap justify-center">
+          <Button variant="ghost" className="px-3" onClick={() => setPicking({ row: null })}><HistoryIcon /> Past categories</Button>
+          <Button variant="ghost" className="px-3" disabled={running} onClick={() => setConfirmReset(true)}><RotateCcwIcon /> Start over</Button>
+        </div>
+        {!!draft.cost && <p className="text-center text-[0.9375rem] text-muted-foreground">About ${draft.cost.toFixed(2)} in AI so far.</p>}
       </div>
 
       {viewed && !editing && (

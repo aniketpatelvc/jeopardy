@@ -5,7 +5,7 @@ import { io, Socket } from 'socket.io-client';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/hooks/useMedia';
-import { convertLegacyGame } from '../utils/legacyGameConverter';
+import type { BuiltGame } from '../utils/aiGame';
 import { nextRound } from '../utils/game';
 
 interface GameContextType {
@@ -44,7 +44,7 @@ interface GameContextType {
   setFinalRevealPhase: () => void;
   setDailyDoubleConfig: (playerId: string | null, wager: number | null) => void;
   resolveDailyDouble: (correct: boolean) => void;
-  loadGameFromApi: (gameId: string, mode?: RoomMode) => Promise<string>; // mode only applies when this creates the room
+  loadGame: (game: BuiltGame, mode?: RoomMode) => Promise<string>; // mode only applies when this creates the room
   endRound: () => void;
   continueFromRoundEnd: () => void; // Start the next round, or end the game when no round is left
   backToBoardFromRoundEnd: () => void; // Reopen the current round's board
@@ -488,23 +488,10 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     socketRef.current.emit('host:updateSettings', { gameId: currentGameId, settings });
   }, [currentGameId]);
 
-  const loadGameFromApi = useCallback(async (gameId: string, mode?: RoomMode) => {
-    const response = await fetch(`/api/games/${gameId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch game: ${response.statusText}`);
-    }
-    const legacyGameData = await response.json();
-    const categories = convertLegacyGame(legacyGameData);
-    const rounds = {
-      JEOPARDY: categories.filter(c => c.id.startsWith('j-')),
-      DOUBLE_JEOPARDY: categories.filter(c => c.id.startsWith('dj-')),
-      FINAL_JEOPARDY: categories.filter(c => c.id.startsWith('fj-'))
-    };
-    const title: string = legacyGameData.game_title || `Game ${gameId}`;
-
+  const loadGame = useCallback(async ({ id, title, rounds }: BuiltGame, mode?: RoomMode) => {
     async function load(socket: Socket, code: string) {
       const result: { ok: boolean; reason?: string; players?: number } = await socket.timeout(8000)
-        .emitWithAck('host:loadGame', { gameId: code, game: { id: gameId, title }, rounds });
+        .emitWithAck('host:loadGame', { gameId: code, game: { id, title }, rounds });
       if (!result.ok) throw new Error(result.reason || 'The game server could not load this game');
       const kept = result.players ?? 0;
       if (currentGameId) say(
@@ -612,7 +599,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       revealPlayerFinal,
       setDailyDoubleConfig,
       resolveDailyDouble,
-      loadGameFromApi,
+      loadGame,
       endRound,
       continueFromRoundEnd,
       backToBoardFromRoundEnd,

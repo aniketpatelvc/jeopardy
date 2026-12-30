@@ -195,11 +195,17 @@ export function InviteSheet(props: SheetProps) {
   const { gameState: g, updateSettings } = useGame();
   return (
     <Sheet {...props} title={`Invite to game ${g.gameId}`} description="Players can scan the QR code or enter the game code on the home screen.">
-      <SettingRow label="Lock game" checked={g.locked} onChange={locked => updateSettings({ locked })}>
-        Block new players. Existing players can still reconnect on their devices.
-      </SettingRow>
-      <div className="flex flex-col items-center gap-3 border-t p-4">
+      <div className="flex flex-col items-center gap-3 p-4 text-center">
         {props.open && <RoomInvite hostLink />}
+        {!g.phonesOnly && <p className="text-base leading-snug text-muted-foreground">On the TV, open this site, choose <strong>Show on a TV</strong> and enter {g.gameId}.</p>}
+        <Button size="xl" className="w-full" onClick={() => props.onOpenChange(false)}>
+          {g.players.length ? `Continue with ${g.players.length} ${g.players.length === 1 ? 'player' : 'players'}` : 'Go to the board'}
+        </Button>
+      </div>
+      <div className="border-t">
+        <SettingRow label="Lock game" checked={g.locked} onChange={locked => updateSettings({ locked })}>
+          Block new players. Existing players can still reconnect on their devices.
+        </SettingRow>
       </div>
     </Sheet>
   );
@@ -315,11 +321,8 @@ export function MenuSheet({ open, onOpenChange, container }: SheetProps) {
           {confirm && <p className="text-[0.9375rem] leading-snug text-muted-foreground">Scores reset and the board clears, so you can pick another game. The same players stay in.</p>}
         </section>
         <section aria-label="Other screens" className="grid grid-cols-2 gap-2 px-3 py-2">
-          <Button asChild variant="ghost" className="col-span-2">
-            <Link to={`${root}/ai-clues`}>Write a new game</Link>
-          </Button>
           <Button asChild variant="ghost">
-            <Link to={`${root}/seasons`}>Browse games</Link>
+            <Link to={`${root}/ai-clues`}>New game</Link>
           </Button>
           <Button asChild variant="ghost">
             <Link to="/">Home</Link>

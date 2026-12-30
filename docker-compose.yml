@@ -22,9 +22,6 @@ services:
       # Passed through from your shell or an untracked .env file. Never write the values here.
       - ANTHROPIC_API_KEY
       - HOST_PASSCODE
-    volumes:
-      # Mount games directory for custom games persistence
-      - ./games:/usr/src/app/games
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
@@ -51,7 +48,6 @@ services:
       # Mount source code for hot reload
       - ./server:/usr/src/app/server
       - ./client/src:/usr/src/app/client/src
-      - ./games:/usr/src/app/games
       - /usr/src/app/node_modules
       - /usr/src/app/client/src/node_modules
     restart: unless-stopped

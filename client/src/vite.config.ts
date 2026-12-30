@@ -17,7 +17,6 @@ export default defineConfig({
     host: '0.0.0.0',
     proxy: {
       '/api': { target: backend, changeOrigin: true },
-      '/media': { target: backend, changeOrigin: true },
       '/socket.io': { target: backend, changeOrigin: true, ws: true },
     },
   },

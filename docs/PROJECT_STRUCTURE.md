@@ -13,9 +13,7 @@ jeopardy/
 ├── server/                         # Backend code (Node.js/Express)
 │   ├── index.js                    # Express server entry point
 │   ├── routes/                     # API routes & handlers
-│   │   ├── api.js                  # J! Archive scraping API
-│   │   ├── proxy.js                # Media proxy
-│   │   ├── media.test.js           # Archive parser and proxy tests
+│   │   ├── ai.js                   # AI clue writing API
 │   │   └── index.js                # Root route handlers
 │   ├── sockets/                    # Socket.IO handlers
 │   │   ├── rooms.js                # Room access, broadcasts and expiry
@@ -40,9 +38,6 @@ jeopardy/
 │       └── services/
 │           └── gameService.tsx     # Socket.IO + state management
 │
-├── games/                          # Game data (JSON files)
-│   └── 00test.json
-│
 ├── screens/                        # README screenshots
 │
 └── docs/                           # Documentation
@@ -55,25 +50,16 @@ jeopardy/
 ## Backend Structure (`/server/`)
 
 ### `/server/routes/` - Route Handlers
-- **api.js** - J! Archive scraping endpoints
-  - `GET /api/seasons` - List available seasons
-  - `GET /api/seasons/:id` - Get season details (games already checked carry `game_complete` and `clues`)
-  - `GET /api/games/:id` - Get game data
-  - `GET /api/games/:id/status` - `{ id, game_complete, clues, total }`; J-Archive games are fetched one at a time and cached in `.data/game-status.json` (429 when the queue is full)
-  - `POST /api/games` - Save custom game (host passcode)
-  - `DELETE /api/games/:id` - Delete game (host passcode)
 - **ai.js** - AI clue writing. Every route needs the host passcode in `X-Host-Passcode`
   - `GET /api/ai/status` - `{ ready, model, limit, left }`
   - `POST /api/ai/jobs` - Start writing categories; answers at once with a job id
   - `GET /api/ai/jobs/:id` - Progress and finished clues, per category
-- **proxy.js** - Media proxy for J! Archive assets
   - `GET /media/*` - Proxy external media
 - **index.js** - Root handlers
   - `GET /` - Info page pointing to React app
   - `GET /partials/:name` - Legacy stub (404)
 
 ### `/server/lib/` - Helpers
-- **gameStatus.js** - Complete/incomplete cache and the polite, serialized J-Archive check queue
 
 ### `/server/sockets/` - Socket.IO Handlers
 - **gameSocket.js** - Real-time game management
@@ -184,7 +170,6 @@ npm run dev
 | Game state | `/client/src/services/gameService.tsx` |
 | Type definitions | `/client/src/types.ts` |
 | Static files | `/public/` |
-| Game data | `/games/` |
 | Tests | `npm test` from the root runs `server/**/*.test.js` |
 | Docs | Root level `.md` files |
 

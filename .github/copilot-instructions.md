@@ -4,7 +4,7 @@
 **Jeopardy Pro** is a full-stack application for hosting and playing Jeopardy! games. It consists of:
 - **Backend**: Node.js/Express server (`app.js`) serving REST API and WebSocket events
 - **Frontend**: React 18 + TypeScript + Vite (`client/src/`) with four distinct interfaces
-- **Data Sources**: Scrapes games from J! Archive via Cheerio; stores custom games in `/games` directory as JSON
+- **Data Sources**: Clues are written by Claude through `/api/ai` (`server/lib/clueAI.js`). The server stores no games.
 - **Current Branch**: `feature/v2-overhaul` - modernizing legacy AngularJS frontend to React/TypeScript
 
 ## Architecture
@@ -18,10 +18,7 @@
   - Intelligent buzzer logic with lockouts and penalties
 - **Server Structure** (`server/`):
   - `routes/index.js` - Root route handlers (legacy compatibility messages)
-  - `routes/api.js` - Scrapes J! Archive, exports seasons/games as JSON (Cheerio HTML parsing)
-  - `routes/proxy.js` - Media proxy for J! Archive
   - `sockets/gameSocket.js` - Socket.IO v2 event handlers
-- **Games Data** (`games/`) - JSON files with game definitions (e.g., `00test.json`)
 
 ### Frontend Architecture (React v2)
 Located in `client/src/`:
@@ -43,7 +40,6 @@ Located in `client/src/`:
   - `Player`, `Clue`, `Category`, `GameState` structures
 
 ### Key Data Flows
-1. **Game Fetch**: Host selects season → API calls `GET /api/seasons` → Cheerio scrapes J! Archive → JSON returned
 2. **Game State**: All components consume `GameContext` for real-time state via Socket.IO
    - Frontend emits actions: `host:openClue`, `player:buzz`, etc.
    - Backend updates state and broadcasts: `gameState:update`
@@ -112,7 +108,7 @@ interface Player {
 ### Local Setup
 ```bash
 cd /workspaces/jeopardy
-npm install              # Root dependencies (Express, Socket.IO, Cheerio, etc.)
+npm install              # Root dependencies (Express, Socket.IO, etc.)
 cd client/src
 npm install              # Client dependencies (React, Vite)
 cd ../..
@@ -138,14 +134,12 @@ docker run -p 3000:3000 jeopardy
 ### Key Files to Understand
 - [server/index.js](server/index.js) - Express setup, static serving, route mounting, Socket.IO integration
 - [server/sockets/gameSocket.js](server/sockets/gameSocket.js) - Socket.IO event handlers (v2)
-- [server/routes/api.js](server/routes/api.js) - J! Archive scraping logic (Cheerio)
 - [server/routes/proxy.js](server/routes/proxy.js) - Media proxy
 - [server/routes/index.js](server/routes/index.js) - Root route handlers (legacy compatibility)
 - [client/src/App.tsx](client/src/App.tsx) - React Router entry, navigation
 - [client/src/services/gameService.tsx](client/src/services/gameService.tsx) - State management with Socket.IO
 - [client/src/types.ts](client/src/types.ts) - Central type definitions
 - [client/src/components/\*.tsx](client/src/components) - UI views
-- [client/src/utils/legacyGameConverter.ts](client/src/utils/legacyGameConverter.ts) - Convert J! Archive format to Category[]
 
 ## Common Tasks
 
@@ -172,27 +166,15 @@ Socket.IO integration is complete and functional:
 3. Update `GameContextType` interface with new method signature
 4. Broadcast updated state with `broadcastGameState(io, gameId)` at end of handler
 
-### Adding Game Data Endpoint
-1. Add handler in [server/routes/api.js](server/routes/api.js) or new file in `server/routes/`
-2. Register route in [server/index.js](server/index.js) (routes are imported from `server/routes/`)
-3. Frontend fetches via `fetch('/api/endpoint')` in `gameService.tsx`
-
 ## Missing Features from Legacy Version
 
 The React v2 rewrite is functional for gameplay but lacks several features from the AngularJS version:
 
 ### ✅ COMPLETED
-1. **Game Browser/Season Selector** - ✓ Fully implemented
-   - SeasonsView component for browsing all J! Archive seasons
-   - SeasonDetailView component for listing games in a season
    - GamePreviewModal for previewing categories before loading
-   - legacyGameConverter utility for format conversion
-   - Routes: `/seasons` and `/seasons/:seasonId`
    - Integration with gameService.loadGameFromApi()
    - "Browse Games" button in HostView
 
-2. **Game Editor** - ✓ Fully implemented
-   - EditorView component with 3-panel layout (rounds/categories, clue grid, clue editor)
    - Create new games with auto-generated template (J/DJ/FJ rounds)
    - Edit existing custom games
    - Save/Load functionality with completion validation
@@ -200,7 +182,6 @@ The React v2 rewrite is functional for gameplay but lacks several features from 
    - Delete custom games with confirmation
    - Daily Double checkbox for J/DJ rounds
    - Routes: `/editor` (new) and `/editor/:id` (edit)
-   - Integrated with SeasonDetailView "Create New Game" and "Edit" buttons
 
 3. **Between-Rounds Score Display** - ✓ Fully implemented
    - Added ROUND_END phase to GamePhase enum (frontend and backend)
@@ -224,15 +205,12 @@ The React v2 rewrite is functional for gameplay but lacks several features from 
 ### 🟢 LOW Priority  
 5. **Triple Stumper Indicators** - No "TS" badge on clues
 6. **"Open Board" Button** - Host must manually navigate to `/board`
-7. **Final Jeopardy Wagering Calculator** - No link to J! Archive's wagering tool
 
 See [Implementation Plans](#implementation-plans) section below for detailed development guidance.
 
 ## Known Issues & TODOs
-- **Media Proxy**: Backend proxy at `/media/*` works correctly, but many J! Archive media URLs are broken/404 (handled gracefully with error messages)
 - **State Persistence**: Games Map is in-memory only - **server restart wipes all game state**
   - Consider Redis or DB for production
-  - Custom games persist as JSON in `/games/` directory (e.g., `00test.json`)
 - **Authentication**: No auth/authorization for host role - anyone can control game
 - **CORS**: Currently allows localhost:5173 and 3001-3003 in `server/index.js` - update for production domains
 - **Avatar Generation**: Uses DiceBear API v7 - may break if API changes
@@ -244,13 +222,9 @@ See [Implementation Plans](#implementation-plans) section below for detailed dev
 - **React Context over Redux**: Single `GameProvider` wraps app, sufficient for moderate state complexity
   - Avoid adding Redux/Zustand without discussion - current pattern works well
 - **Vite over Create React App**: Faster HMR, native ES modules, minimal config
-- **File-based custom games**: JSON files in `/games/` directory, simple CRUD via `/api/games` endpoints
-  - Format: See `games/00test.json` for structure
-  - File naming: `{id}.json` where id is used in `/api/games/:id`
 - **Separate builds**: Frontend builds to `client/src/dist/`, backend serves from `public/`
 - **No TypeScript in backend**: Backend is plain Node.js/Express - keep it that way for consistency
   - Types only enforced in frontend React code
-- **Cheerio for scraping**: J! Archive HTML parsing via `routes/api.js` - avoid switching to Puppeteer (overhead)
 
 ## Debugging Tips
 - **Socket not connecting**: Check browser console for `[Socket] ✓ Connected` message
@@ -258,7 +232,6 @@ See [Implementation Plans](#implementation-plans) section below for detailed dev
   - Check CSocket.IO connects to `http://localhost:3000` (backend port)
   - Check CORS origins in `server/index.js` include `http://localhost:5173` (Vite dev server)
 - **API requests failing**: Check browser Network tab
-  - Vite should proxy `/api/*` and `/media/*` to `http://localhost:3000`
   - Verify both backend (port 3000) and Vite (port 5173) are running
 - **State not updating**: Look for `gameState:update` events in console
   - Use React DevTools to inspect GameContext values
@@ -272,136 +245,6 @@ See [Implementation Plans](#implementation-plans) section below for detailed dev
 ## Implementation Plans
 
 Detailed plans for implementing missing features from the legacy version.
-
-### Plan 1: Game Browser / Season Selector (CRITICAL)
-
-**Objective**: Allow host to browse and load real J! Archive games
-
-**New Files to Create**:
-- `client/src/components/SeasonsView.tsx` - List all seasons
-- `client/src/components/SeasonDetailView.tsx` - List games in a season
-- `client/src/components/GamePreviewModal.tsx` - Show game info before loading
-
-**Files to Modify**:
-- `client/src/App.tsx` - Add routes for `/seasons` and `/seasons/:id`
-- `client/src/services/gameService.tsx` - Add `loadGameFromApi(gameId)` method
-- `client/src/components/HostView.tsx` - Add "Browse Games" button
-
-**Backend Integration**:
-- Endpoints already exist and functional:
-  - `GET /api/seasons` - Returns array of seasons with custom games at top (id='00')
-  - `GET /api/seasons/:id` - Returns games in season (or custom games if id='00'); rows carry `game_complete` and `clues` when known
-  - `GET /api/games/:id` - Returns full game data
-  - `GET /api/games/:id/status` - `{ id, game_complete, clues, total: 61 }`, cached; J-Archive checks are serialized (`server/lib/gameStatus.js`)
-  - `DELETE /api/games/:id` - Delete custom game (id must start with 'custom_' or '00')
-
-**Data Transformation Required**:
-J! Archive format uses legacy structure (e.g., `clue_J_1_1`, `category_J_1`). Need converter:
-```typescript
-// Convert legacy format to new Category[] structure
-function convertLegacyGame(legacyData: any): Category[] {
-  // Parse clue_J_1_1 → round='J', category=1, clue=1
-  // Parse category_J_1 → round='J', category=1
-  // Build Category[] with nested Clue[]
-  // Handle FJ separately (single category with 1 clue)
-}
-```
-
-**Implementation Steps**:
-1. Create `SeasonsView.tsx`:
-   - Fetch `/api/seasons` on mount
-   - Render table with columns: Name, Description, Note
-   - Highlight "Custom Games" row (id='00') with different styling
-   - Link to `/seasons/:id` on row click
-2. Create `SeasonDetailView.tsx`:
-   - Fetch `/api/seasons/:seasonId` on mount
-   - Show game list with: Game Title, Comments, Completeness indicator
-   - If seasonId='00', show delete buttons for custom games
-   - Click game → show preview modal
-3. Create `GamePreviewModal.tsx`:
-   - Display game metadata (title, comments, completeness)
-   - Show category names for J, DJ, FJ rounds
-   - "Load Game" button → calls `loadGameFromApi(gameId)` → navigates to `/host`
-4. Add converter utility `utils/legacyGameConverter.ts`:
-   - Parse legacy key patterns (`clue_J_2_3` = Jeopardy, Cat 2, Clue 3)
-   - Map to new format with proper typing
-   - Handle Daily Doubles (check `daily_double` boolean)
-   - Handle media URLs (convert J! Archive URLs to proxy URLs)
-5. Update `gameService.tsx`:
-   - Add `loadGameFromApi(gameId: string)` method
-   - Fetch game data, convert format, emit socket event to load categories
-   - Backend socket handler: Add `host:loadGame` event that accepts Category[]
-
-**Edge Cases**:
-- Games with missing clues (check `game_complete` flag)
-- Media URLs may be broken (show placeholder or hide)
-- Custom game format differs from J! Archive format (check ID prefix)
-
----
-
-### Plan 2: Game Editor (CRITICAL)
-
-**Objective**: Create/edit custom games through UI
-
-**New Files to Create**:
-- `client/src/components/EditorView.tsx` - Main editor interface
-- `client/src/components/EditorRoundSelector.tsx` - Switch between J/DJ/FJ
-- `client/src/components/EditorCategoryPanel.tsx` - Edit category metadata
-- `client/src/components/EditorCluePanel.tsx` - Edit individual clues
-
-**Files to Modify**:
-- `client/src/App.tsx` - Add route `/editor/:id?` (optional ID for editing existing)
-- Backend uses existing endpoints: `POST /api/games`, `DELETE /api/games/:id`
-
-**Data Model**:
-Custom game JSON format (see `games/00test.json`):
-```typescript
-interface CustomGame {
-  id: string; // 'custom_TIMESTAMP' or '00XXX'
-  game_title: string;
-  game_comments: string;
-  game_complete: boolean;
-  // Legacy key format: category_J_1, clue_J_1_1, etc.
-  [key: string]: any; // Dynamic keys for categories/clues
-}
-```
-
-**Implementation Steps**:
-1. Create `EditorView.tsx` structure:
-   - Left sidebar: Round selector (J, DJ, FJ) + Category list
-   - Center panel: Selected category title + clue grid (5 clues for J/DJ, 1 for FJ)
-   - Right panel: Clue editor (question, answer, value, Daily Double checkbox)
-   - Top bar: Game title input, Save/Save As/Import/Export/Delete buttons
-2. State management:
-   - Use `useState` for editor-local state (not GameContext)
-   - Store as legacy format for backend compatibility
-   - Convert to/from new format only when loading into game
-3. Initialize empty template:
-   - 6 categories × 5 clues for J round (values: 200-1000)
-   - 6 categories × 5 clues for DJ round (values: 400-2000)
-   - 1 category × 1 clue for FJ (value: 0)
-4. Load existing game:
-   - If `:id` in route, fetch `/api/games/:id`
-   - Populate editor state
-5. Save functionality:
-   - Validate: All clues have question + answer
-   - POST to `/api/games` with full game object
-   - Set `game_complete: true` if all 61 clues filled
-6. Import/Export:
-   - Export: Download JSON file (`jeopardy_game_${id}.json`)
-   - Import: File input → `FileReader` → parse JSON → populate state
-7. Delete:
-   - Only for custom games (ID starts with 'custom_' or '00')
-   - Confirm dialog → DELETE `/api/games/:id` → navigate to `/seasons/00`
-
-**UI/UX Considerations**:
-- Auto-save draft to localStorage every 30s (prevent data loss)
-- Keyboard shortcuts: Ctrl+S to save, Tab to move between fields
-- Visual indicator for Daily Doubles (red badge)
-- Character counter for long questions/answers
-- Preview mode to see how clue looks in game
-
----
 
 ### Plan 3: Between-Rounds Score Display ✅ COMPLETED
 
@@ -506,12 +349,10 @@ interface CustomGame {
 ## Development Priority Order
 
 **Phase 1** (Critical for Real Gameplay): ✅ COMPLETED
-1. ✅ Game Browser/Season Selector - Implemented
 2. ✅ Legacy game format converter utility - Implemented
 3. ✅ Load game into active session - Implemented
 
 **Phase 2** (Enable Custom Content): ✅ COMPLETED
-4. ✅ Game Editor UI - Implemented (EditorView with full CRUD)
 5. ✅ Import/Export functionality - Implemented (JSON file handling)
 
 **Phase 3** (Polish): ✅ COMPLETED

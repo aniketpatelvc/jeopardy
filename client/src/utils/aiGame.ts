@@ -1,4 +1,5 @@
-/** The AI clue page's draft: what the host typed, the clues so far, and how they become a game in the editor's format. */
+/** The AI clue page's draft: what the host typed, the clues so far, and how they become a game. */
+import type { Category } from '../types';
 
 export type ClueStatus = 'verified' | 'from_host' | 'needs_review' | 'approved';
 
@@ -167,44 +168,47 @@ export function dropJob(draft: AiDraft, message: string): AiDraft {
   return { ...lost.reduce((d, { row }) => patchRow(d, row, { error: message }), draft), job: null };
 }
 
-/** Pick where the Daily Doubles go: one in the first round, two in the second, never two in a category, never the two easiest clues. */
-function dailyDoubles(round: 'J' | 'DJ', random: () => number) {
-  const categories = [1, 2, 3, 4, 5, 6];
-  return Array.from({ length: round === 'J' ? 1 : 2 }, () => {
+/** Where the Daily Doubles go: one in the first round, two in the second, never two in a category, never the two easiest clues. */
+function dailyDoubles(count: number, random: () => number) {
+  const categories = [0, 1, 2, 3, 4, 5];
+  return new Set(Array.from({ length: count }, () => {
     const [category] = categories.splice(Math.floor(random() * categories.length), 1);
-    return `clue_${round}_${category}_${3 + Math.floor(random() * 3)}`;
-  });
+    return `${category}-${2 + Math.floor(random() * 3)}`;
+  }));
 }
 
-/** The approved clues in the editor's format. One round has no Double Jeopardy! keys at all, so the game skips to Final. */
+/** The approved clues as the rounds a room loads. With 6 categories there is no Double Jeopardy!, so the game skips to Final. */
 export function buildGame(draft: AiDraft, random: () => number = Math.random, now: number = Date.now()) {
   if (!openWork(draft).ready) throw new Error('Some clues are missing or still need review.');
-  const game: { id: string; game_title: string; game_comments: string; game_complete: boolean; [key: string]: any } = {
-    id: `custom_${now}`,
-    game_title: draft.title.trim() || 'AI game',
-    game_comments: '',
-    game_complete: true,
-  };
-  const doubles = new Set([...dailyDoubles('J', random), ...(draft.categories === 12 ? dailyDoubles('DJ', random) : [])]);
-  activeRows(draft).forEach((row, i) => {
-    const place = row.id === FINAL ? 'FJ_1' : i < 6 ? `J_${i + 1}` : `DJ_${i - 5}`;
-    game[`category_${place}`] = { category_name: row.name.trim(), category_comments: '' };
-    row.clues.forEach(({ clue, answer }, n) => {
-      const key = `clue_${place}_${n + 1}`;
-      game[key] = {
-        clue_html: '',
-        clue_text: clue,
-        correct_response: answer,
-        ...(doubles.has(key) && { daily_double: true }),
+  const round = (prefix: string, rows: AiRow[], step: number, doubles: Set<string>): Category[] =>
+    rows.map((row, c) => {
+      const id = `${prefix}-cat-${c + 1}`;
+      return {
+        id,
+        title: row.name.trim(),
+        clues: row.clues.map(({ clue, answer }, n) => ({
+          id: `${prefix}-clue-${c + 1}-${n + 1}`,
+          categoryId: id,
+          value: step * (n + 1),
+          question: clue,
+          answer,
+          isDailyDouble: doubles.has(`${c}-${n}`),
+          isCompleted: false,
+        })),
       };
     });
-  });
-  return game;
+  const rows = activeRows(draft);
+  return {
+    id: `custom_${now}`,
+    title: draft.title.trim() || 'AI game',
+    rounds: {
+      JEOPARDY: round('j', rows.slice(0, 6), 200, dailyDoubles(1, random)),
+      DOUBLE_JEOPARDY: draft.categories === 12 ? round('dj', rows.slice(6, 12), 400, dailyDoubles(2, random)) : [],
+      FINAL_JEOPARDY: round('fj', rows.slice(-1), 0, new Set()),
+    },
+  };
 }
-
-export const hasDoubleJeopardy = (game: object) => Object.keys(game).some((key) => /^(category|clue)_DJ_/.test(key));
-
-export const downloadGame = (game: { id: string }) => downloadJson(game, `jeopardy_game_${game.id}.json`);
+export type BuiltGame = ReturnType<typeof buildGame>;
 
 export function downloadJson(data: unknown, name: string) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

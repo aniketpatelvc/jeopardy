@@ -198,7 +198,6 @@ The new Dockerfile is fully integrated with:
 ├── public/              # Built frontend (from dist/)
 │   ├── index.html
 │   └── assets/
-├── games/               # Custom games (volume mount)
 ├── package.json
 └── node_modules/        # Production deps only
 ```

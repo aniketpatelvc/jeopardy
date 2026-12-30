@@ -136,7 +136,7 @@ The product is one game shown on three surfaces: a TV that a room reads from acr
 
 It is original work inspired by the broadcast, not a replica. It contains no logo, logotype, wordmark lettering, artwork or audio from the show, and none of its proprietary typefaces; open-licensed faces stand in for each type role. Sample content is invented.
 
-Two surfaces carry the product. The **set** (deep blue, light text) is the board, the clue, the host and the player. **Paper** (near-white, black text) is for modals, forms, tables and the editor, where dense text has to stay legible. A single scope class swaps the colour tokens between them; components do not change.
+Two surfaces carry the product. The **set** (deep blue, light text) is the board, the clue, the host and the player. **Paper** (near-white, black text) is for modals, and forms, where dense text has to stay legible. A single scope class swaps the colour tokens between them; components do not change.
 
 **Key Characteristics:**
 - Studio blue on black grout, with gold reserved for money and the one primary action.
@@ -156,7 +156,7 @@ A single blue ramp, one gold, three signal colours and a paper pair. Gold is nev
 - **Gold Ink** (#1c1300, `gold-ink`): text on any gold fill (11.9:1 on bright gold).
 
 ### Secondary
-- **Interactive Blue** (#2a22b8, `studio-500`): secondary buttons, selected editor category, links. White on it is 10.4:1.
+- **Interactive Blue** (#2a22b8, `studio-500`): secondary buttons, links. White on it is 10.4:1.
 
 ### Tertiary
 - **Judge Green** (#0f7a14, `correct`; tint #6be27a for rings and text on blue): CORRECT, armed buzzer, "connected". White on it is 5.5:1.
@@ -172,7 +172,7 @@ A single blue ramp, one gold, three signal colours and a paper pair. Gold is nev
 ### Named Rules
 **The Gold Means Money Rule.** Gold appears on dollar values, the single primary action, focus and headings. It never decorates a surface.
 
-**The Two Surfaces Rule.** Board, clue, host and player live on the set; modals, forms, tables and the editor live on paper. Do not put dense text on blue, and do not put the board on paper.
+**The Two Surfaces Rule.** Board, clue, host and player live on the set; modals and forms live on paper. Do not put dense text on blue, and do not put the board on paper.
 
 **The Word Plus Colour Rule.** Every status (correct, wrong, waiting, Daily Double, leader) carries a word or icon as well as a colour.
 
@@ -206,7 +206,7 @@ A single blue ramp, one gold, three signal colours and a paper pair. Gold is nev
 
 ## Layout
 
-The game browser and editor use a centred `max-w-6xl` column with 16px gutters on phones and 24px from 640px.
+The new game page uses a centred `max-w-6xl` column with 16px gutters on phones and 24px from 640px.
 
 The TV frame is a 16:9 size container. The board is a six-column grid with a 1.3-fraction header row and five equal value rows, with 0.7% gaps showing black grout. Scores are not on the board by default (see Any number of players); when the host turns them on, the grid gives up the bottom of the frame to a score strip, and category titles are re-fitted to the shorter header.
 
@@ -330,7 +330,7 @@ Game over always shows the standings, whatever the setting.
 
 ### Do:
 - **Do** use gold (#ffc928) for the one primary action per screen and for money.
-- **Do** keep the board, clue, host and player on the set, and modals, forms, tables and the editor on paper.
+- **Do** keep the board, clue, host and player on the set, and modals and forms on paper.
 - **Do** build TV layouts in `cqh`/`cqw` on a 16:9 container and keep padding off the container element.
 - **Do** give every status a word or icon and a colour.
 - **Do** keep touch targets at 44px or more; use `xl` (72px) for the host's main control.
@@ -392,15 +392,15 @@ Candidates compared in a rendered specimen before choosing: Anton, League Gothic
 6. `alert()` calls in the client service became an in-page notice.
 7. `player:submitDailyDoubleWager` `{ gameId, playerId, amount }`: the Daily Double player locks their own wager on their phone ($5 to the larger of their score and $1,000, or $2,000 in Double Jeopardy!; the server checks the phase, the player and the range). It is stored as `dailyDoubleSubmittedWager` and the host sees it live, then shows the clue with it. If the phone is offline the host enters the wager; while it is online the host can still choose "Enter wager for them". The audience board says "wagering", then "wager locked".
 8. "Back to board" on the round-end screen uses `host:continueFromRoundEnd`, which now only acts from the round-end screen and reopens the same round with its played clues and control intact. Useful after "End round early".
-9. `host:loadGame` replaces the old reset-then-start sequence. The server keeps all three rounds of a library game and reports `loadedGame` `{ id, title, rounds }`, so a host refresh still starts the game's own Double Jeopardy! and Final Jeopardy!. Loading is a new game in the same room: players stay, scores go to $0, and the host sees "Loaded {title}. 3 players stay in, with scores reset to $0." The round-end button names the next round the game has and reads "End the game" when none is left.
-10. Season lists always show a Status column: "Complete" or "N clues missing" (of 61). J-Archive's season page has no completeness marker, so `GET /api/games/:id/status` checks each game page. The list asks only for rows on screen, two at a time, and skips rows scrolled away before their turn; the server fetches one game at a time about 1.2 s apart, refuses with 429 when 40 are waiting, and remembers results in `.data/game-status.json` (incomplete games are rechecked after a week). Opening a preview records the status too. Custom games are counted from their files.
+9. `host:loadGame` replaces the old reset-then-start sequence. The server keeps all three rounds of a game and reports `loadedGame` `{ id, title, rounds }`, so a host refresh still starts the game's own Double Jeopardy! and Final Jeopardy!. Loading is a new game in the same room: players stay, scores go to $0, and the host sees "Loaded {title}. 3 players stay in, with scores reset to $0." The round-end button names the next round the game has and reads "End the game" when none is left.
+10. (Removed with the game library.)
 11. Phones-only rooms: `phonesOnly` and `playerPicks` (both default false; `game:create` accepts them as `{ settings }`, `host:updateSettings` switches them, and `host:resetGame` and `host:loadGame` keep them), `player:pickClue` (the player in control opens a clue; refused otherwise with `game:denied`) and `lastReveal` `{ clueId, answer, until, playerId, correct, amount, dailyDouble? }`, set when a clue closes and cleared by the server after six seconds.
 12. Non-host payloads are trimmed in every room, TV or phones-only (`publicState` in `server/sockets/rooms.js`). A clue reaches players and the board as `{ id, categoryId, value, isCompleted }`; its text and media arrive only while it is the open clue (a Daily Double's only once the host shows it), and `isDailyDouble` only for the open clue. The host still receives everything. Before this, a player could read every unplayed clue and find the Daily Doubles from the socket payload.
 13. Final Jeopardy! wagers and responses stay private until the reveal, in every room. Boards and other phones are sent no one else's wager or response: each player carries only `finalWagerLocked` and `finalAnswerLocked` (true once entered, never the value), which is all the "submitted" indicators need. A player's own wager and response are released when the host's reveal puts them on screen (the Final reveal step with that player featured, or once judged) and are withheld again when the game ends. A player's own phone is always sent their own, including after a reload. To keep that cheap, only players holding entries that are not yet on screen are sent a copy of their own; everyone else shares one. The host receives everything.
 14. Each round starts with the show's first picker (`firstPicker` in `server/sockets/gameSocket.js`): `host:startRound` sets `controlPlayerId` to a random player in Jeopardy! and to the lowest score in Double Jeopardy! (a tie to the player listed first), and nobody for Final Jeopardy! or with no players. `host:loadGame` does the same for the first round of the loaded game, whose scores are all $0. Before this, control was empty at the start of every round and the host opened the first clue.
 
 **Screens**
-Audience board and clues (`BoardView`, `components/jeopardy/board.tsx`), host (`HostView`, `components/host/`), player (`PlayerView`, `components/jeopardy/buzzer.tsx`), home, seasons, season detail, game preview dialog, editor and multiplayer lab are all on the system. Shared selectors are in `client/src/utils/game.ts` and the layout hooks in `client/src/hooks/useMedia.ts`.
+Audience board and clues (`BoardView`, `components/jeopardy/board.tsx`), host (`HostView`, `components/host/`), player (`PlayerView`, `components/jeopardy/buzzer.tsx`), home, new game and multiplayer lab are all on the system. Shared selectors are in `client/src/utils/game.ts` and the layout hooks in `client/src/hooks/useMedia.ts`.
 
 Each screen was driven at 3 and at 12 players, scores on and off, at 390px, 768px, 1024px, 1440px and TV size, and joined by 30 players. Game logic, sockets and routes are otherwise as they were.
 
@@ -415,6 +415,4 @@ Each screen was driven at 3 and at 12 players, scores on and off, at 390px, 768p
 - Players in the verification runs were real browser pages for the host, the board and one player, and socket.io clients for the rest. Real buzzer latency across a network, wake lock and haptics on a phone were not exercised.
 - The audience board shows the player's Final Jeopardy response and, after judging, the verdict and score. Only the host receives the clue's correct answer.
 - A loaded game is held in server memory, like the rest of the game state, so restarting the server clears it.
-- Clue images come from the game's media URLs through the server's `/media` route and need network access to the source. Offline, the host and the TV show an "Image unavailable" notice instead of a broken image.
 - The TV frames and the board were checked by measurement at 1280x720, not on a real television.
-- The sample game `games/00test.json` had five strings stored with Windows-1252 bytes read as Mac Roman ("ìCan you see anything?î", "Eva PerÛn", "Itís", "OíHara"); their `clue_html` entities were right. The data is repaired. Games fetched from J-Archive were checked and arrive correctly encoded, so the app itself needed no change.
