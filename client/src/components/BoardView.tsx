@@ -7,8 +7,8 @@ import { answerCard, finalClue, findActive, playerById, roundName, toTv, usd } f
 import { RoomInvite } from './RoomInvite';
 
 /**
- * The audience screen, drawn at 16:9 and letterboxed to the window. Scores stay off it unless the host turns on
- * "Show scores on board"; the control bar can be turned off the same way.
+ * The audience screen, drawn at 16:9 and letterboxed to the window. The scoreboard along the bottom and the
+ * control bar can each be turned off by the host.
  */
 const BoardView: React.FC = () => {
   const { gameState: g, isConnected } = useGame();
@@ -53,6 +53,7 @@ const BoardView: React.FC = () => {
     switch (g.phase) {
       case GamePhase.BOARD:
         if (isFinal && fj) {
+          strip = showScores;
           main = <FinalCategoryScreen category={fj.category.title} note="Place your wagers" />;
         } else if (answer) {
           strip = showScores;
@@ -80,7 +81,7 @@ const BoardView: React.FC = () => {
             />
           );
         }
-        strip = showScores && !isFinal;
+        strip = showScores;
         break;
       case GamePhase.DAILY_DOUBLE: {
         const dd = playerById(g, g.dailyDoublePlayerId);

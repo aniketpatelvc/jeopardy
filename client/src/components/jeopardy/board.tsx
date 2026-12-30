@@ -91,7 +91,7 @@ export function BoardGrid({ categories, reserve = 0 }: { categories: BoardCatego
   );
 }
 
-/* ---------- Scores and control (both optional on the board) ---------- */
+/* ---------- Scores and control (the host can turn either off) ---------- */
 
 /** Thin bar under the board: who picks next. Text, not colour alone. */
 export function ControlBar({ name }: { name: string }) {
@@ -152,7 +152,7 @@ export function ScoreStrip({
                 <Signature id={p.id} name={p.name} className={cn('h-[34cqh] shrink-0', answering ? 'text-gold-ink' : 'text-white')}>
                 <span
                   className={cn(
-                    'line-clamp-2 max-w-full text-center font-ui text-[min(21cqh,8cqw)] font-bold uppercase leading-[1.05] tracking-[0.06em] [overflow-wrap:anywhere]',
+                    'line-clamp-2 max-w-full text-center font-ui text-[min(24cqh,12.5cqw)] font-bold uppercase leading-[1.05] tracking-[0.06em] [overflow-wrap:anywhere]',
                     answering ? 'text-gold-ink' : control ? 'text-gold-bright' : 'text-studio-200',
                   )}
                 >

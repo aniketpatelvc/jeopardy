@@ -208,7 +208,7 @@ A single blue ramp, one gold, three signal colours and a paper pair. Gold is nev
 
 The new game page uses a centred `max-w-6xl` column with 16px gutters on phones and 24px from 640px.
 
-The TV frame is a 16:9 size container. The board is a six-column grid with a 1.3-fraction header row and five equal value rows, with 0.7% gaps showing black grout. Scores are not on the board by default (see Any number of players); when the host turns them on, the grid gives up the bottom of the frame to a score strip, and category titles are re-fitted to the shorter header.
+The TV frame is a 16:9 size container. The board is a six-column grid with a 1.3-fraction header row and five equal value rows, with 0.7% gaps showing black grout. The grid gives up the bottom of the frame to a score strip (see Any number of players), and category titles are re-fitted to the shorter header; when the host turns scores off, the grid takes the space back.
 
 The host phone is a column: top bar (round, connection), a score summary, a scrolling work area, and a pinned action bar at the bottom with the main control. The pick-a-clue view stacks categories as rows of five 48px value buttons instead of a six-column grid. Final Jeopardy adds a four-step progress row (Wagers, Clue, Reveal, Finish) under the top bar. Sheets (all scores, game menu) rise from the bottom of the phone, leave the bar visible and close with a 44px button.
 
@@ -266,7 +266,7 @@ Pill with a 1px border, label type 13px, always a word (Connected, Waiting, Lock
 - **Dialog (paper):** blue header with a 3px gold rule, scrolling body, footer on paper-2; full screen on phones.
 
 ### Board (signature)
-Square studio-600 cells on grout, gold value centred, played cells blank. Nothing about scores is on the board by default; an optional thin bar names the player in control (the round's first picker, then the last correct answerer; a Daily Double player keeps control), and never shows a score. Daily Double has a rotating sunburst behind a pulsing two-line headline; both stop under reduced motion. While a player is answering, a gold bar under the clue names them. When a clue ends, the correct answer fills the screen for six seconds with who got it, or "Nobody got it", then the board comes back; phones show the same card.
+Square studio-600 cells on grout, gold value centred, played cells blank. The score strip runs along the bottom; an optional thin bar names the player in control (the round's first picker, then the last correct answerer; a Daily Double player keeps control), and never shows a score. Daily Double has a rotating sunburst behind a pulsing two-line headline; both stop under reduced motion. While a player is answering, a gold bar under the clue names them. When a clue ends, the correct answer fills the screen for six seconds with who got it, or "Nobody got it", then the board comes back; phones show the same card.
 
 ### New game (signature)
 The AI page is a board being filled in. Each category is a block of cells on grout: its name in the category face, typed straight into the header cell, with Easy, Medium, Hard or Extra hard under it until the clues are written. Five value cells appear under it once it is written, gold and tappable; notes, personal facts and reuse wait behind the cell's options button, and the screen and length are asked first, one step at a time, with the step kept in the address so the phone's Back button works; a clue to review carries a warning icon. Tapping a value opens the clue on the blue clue screen, with the answer and its status below. One 72px action is pinned at the bottom and changes with the work: Write, Review, Play. Home uses the same cells for its title, join and host blocks.
@@ -313,7 +313,7 @@ The app has no player limit. Every place a player appears has a rule that holds 
 | All-scores sheet | Join order or by score. A search field appears above 6 players. Every row has a rank, the full name (wrapping, never truncated), the score and 44px minus and plus controls ($100 corrections). Add player is at the end. |
 | Judging | Whoever buzzed first is the headline. The others are one line: the first three with their delay, then "+N more". Misses are one comma-separated line. |
 | Daily Double and Final lists | The Daily Double player list scrolls and has search above 6. The Final wager and answer lists scroll, with waiting players first so the missing ones are visible. Reveal and judging is always one player on the TV at a time with a compact queue, so the work does not grow with the player count. |
-| Player's own phone | Name, score and rank among N; the top five with the player inserted if outside them. No other players' state. |
+| Player's own phone | Name, score and rank among N; the top five with the player inserted if outside them. Tapping the name and rank opens a scoreboard sheet of everyone, which closes by itself when a clue or the buzzers open. |
 | Audience score strip (optional) | 1 row up to 6 players; 2 to 4 rows of up to 8 above that, tile height 18, 22, 28 or 32% of the frame. Names wrap to two lines then clamp; the score stays large. Above 32 players the strip shows 31 tiles and a "+N more" tile. |
 | Host, large screen | All scores in a scrolling two-column grid in the sidebar, with Manage players opening the same all-scores dialog as the phone. |
 | Rank | Ties share a rank: seven players on $0 behind a leader are all "2nd", not 2nd to 8th by join order. A player who ties the lead is told "You tied for the win". |
@@ -326,7 +326,7 @@ Settings the host controls from the Game menu (the hamburger in the host bar). T
 
 - **How you play** (chosen when hosting, switchable here at any time). "Play with a TV" is the default. "Phones only" removes the need for a shared board: every phone shows the board, the clue and the response. The audience board still works if someone opens it. Switching mid-game keeps the game; switching back to TV clears a response card that was on screen.
 - **Let the player in control pick** (phones-only rooms, off by default). The player in control taps the next clue on their phone, the first clue of a round included. The host can still open any clue. Only the player in control, while the board shows, can pick; the server refuses everyone else.
-- **Show scores on board** (off by default; "Show scores on phones" in a phones-only room). Off: the board is the board, and clues, standings between rounds and the final reveal are the only places scores are named. On: the score strip described above sits under the board, during clues the answering player's tile turns gold and players who already missed are dimmed, and round-end shows full standings instead of a break card. On phones the strip lists the leaders with an "All N" button; a player's own score is in the header whatever the setting.
+- **Show scores on board** (on by default; "Show scores on phones" in a phones-only room). Off: the board is the board, and clues, standings between rounds and the final reveal are the only places scores are named. On: the score strip described above sits under the board, during clues the answering player's tile turns gold and players who already missed are dimmed, and round-end shows full standings instead of a break card. On phones the strip lists the leaders with an "All N" button; a player's own score is in the header whatever the setting.
 - **Show who's in control** (on by default). A thin bar under the board names the player who picks next. It never shows a score. Each round starts with the show's first picker, in every room type: a random player in Jeopardy!, and in Double Jeopardy! the player with the lowest score (a tie goes to the player listed first, the leftmost podium). After that "in control" is the last player to answer correctly, and a Daily Double player keeps control. Final Jeopardy! has no pick, and with no players nobody is in control and the host opens the first clue. The server tracks it as `controlPlayerId`, with `missedPlayerIds` (who already answered the open clue) alongside it. In a phones-only room where players pick, the bar is always shown, since it says who may tap.
 
 Game over always shows the standings, whatever the setting.
@@ -342,7 +342,7 @@ Game over always shows the standings, whatever the setting.
 - **Do** respect `prefers-reduced-motion`; the global rule collapses animation and transition durations.
 - **Do** use `fitCategory()` to size board category titles so long names wrap instead of shrinking to nothing.
 - **Do** design every list, strip and standings screen for 3 and for 12 players with long names, and give it a rule for more.
-- **Do** keep scores off the audience board unless the host turns "Show scores on board" on.
+- **Do** keep the score strip under the board, clues and answers, unless the host turns "Show scores on board" off.
 
 ### Don't:
 - **Don't** use any show logo, logotype, wordmark, artwork, audio or proprietary typeface (Swiss 921, Korinna, DIN Condensed).
@@ -389,7 +389,7 @@ Candidates compared in a rendered specimen before choosing: Anton, League Gothic
 4. Fonts: four self-hosted WOFF2 families and their licence texts in `client/src/public/fonts`, preloaded from `index.html`. No external font requests.
 
 **State and server changes the UI needed** (all in `server/sockets/gameSocket.js` and `client/src/services/gameService.tsx`)
-1. `showScoresOnBoard` (default false) and `showControl` (default true) in the game state, changed from the host menu through the existing settings update.
+1. `showScoresOnBoard` (default true) and `showControl` (default true) in the game state, changed from the host menu through the existing settings update.
 2. `maxPlayers` removed. Any number of players can join, from the join screen or the host.
 3. `controlPlayerId` (last correct answer; a Daily Double player keeps control), `missedPlayerIds` (who already answered the open clue) and `finalAnswerCorrect` (so the Final verdict and its amount survive a refresh). Each player gets one attempt per clue: once in `missedPlayerIds` the server ignores their buzzes and keeps them out when the buzzers re-open, until the next clue. The host's scores mark them "Out", the player's pad says so, and the TV strip dims them.
 4. `host:returnToBoard`: closes an open clue without marking it played. Used by "Back to board" on the host.

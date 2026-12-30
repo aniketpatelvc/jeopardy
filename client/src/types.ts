@@ -89,7 +89,7 @@ export interface GameState {
   dailyDoublePlayerId?: string | null;
   dailyDoubleWager?: number | null; // Confirmed by the host; the clue shows once this is set
   dailyDoubleSubmittedWager?: number | null; // Locked by the player on their device ('player:submitDailyDoubleWager'), waiting for the host
-  showScoresOnBoard?: boolean; // Host setting: scores on the audience board (default off)
+  showScoresOnBoard?: boolean; // Host setting: scores on the audience board (default on)
   showControl?: boolean; // Host setting: show who has control of the board (default on)
   phonesOnly?: boolean; // Host setting: no shared board. Every phone shows the board, the clue and the results (default off)
   playerPicks?: boolean; // Host setting, phones-only rooms: the player in control picks the next clue on their phone (default off)

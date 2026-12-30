@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckIcon, FlagIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, FlagIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,8 @@ import { Signature, SignaturePad } from './jeopardy/signature';
 import { HowToPlay } from './HowToPlay';
 import { SignName } from './SignName';
 import { BuzzPad } from './jeopardy/buzzer';
-import { Centered, Heading, RevealCard } from './jeopardy/phone';
+import { Centered, Heading, RankedList, RevealCard } from './jeopardy/phone';
+import { Sheet } from './jeopardy/sheet';
 import { PhoneStage } from './PhoneGame';
 import type { PhoneBuzzer } from './PhoneGame';
 import { answerCard, ddMax, ddStep, finalClue, findActive, hasAnswer, hasWager, isTied, maxFinalWager, ordinal, playerById, rankOf, sortedByScore, usd } from '../utils/game';
@@ -294,6 +295,8 @@ const PlayerView: React.FC = () => {
   const [ink, setInk] = useState('');
   const [q, setQ] = useState('');
   const [showReconnected, setShowReconnected] = useState(false);
+  const [scores, setScores] = useState(false);
+  useEffect(() => setScores(false), [g.phase, g.activeClueId, g.buzzersOpen]); // Never leave the scoreboard over a buzzer that just opened
   const [root, setRoot] = useState<HTMLDivElement | null>(null); // Sheets open inside the phone, not over the page
 
   // Optimistic buzzer state, set on tap and cleared when the server answers
@@ -513,18 +516,20 @@ const PlayerView: React.FC = () => {
   }
 
   return (
-    <div ref={setRoot} className={cn('flex h-full min-h-0 flex-col bg-background text-foreground', phones && '[container:phone/size] relative mx-auto w-full max-w-[42rem] phone-screen-landscape:max-w-[60rem]')}>
+    <div ref={setRoot} className={cn('relative flex h-full min-h-0 flex-col bg-background text-foreground', phones && '[container:phone/size] mx-auto w-full max-w-[42rem] phone-screen-landscape:max-w-[60rem]')}>
       {!isConnected && <Banner tone="bad">Connection lost. Reconnecting…</Banner>}
       {isConnected && showReconnected && <Banner tone="ok">Reconnected. Welcome back, {player.name}</Banner>}
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-studio-900 px-4 phone-landscape:h-12">
-        <div className="min-w-0">
+        <div className="relative flex min-w-0 flex-col justify-center self-stretch">
           <h1 className="truncate font-ui text-lg font-bold uppercase leading-none tracking-[0.06em]" title={player.name}>
             <Signature id={player.id} name={player.name} left className="block h-7 w-28 text-white">{player.name}</Signature>
           </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-[0.8125rem] leading-none text-muted-foreground">
+          {/* The tap area is the whole corner, name included */}
+          <button type="button" aria-haspopup="dialog" onClick={() => setScores(true)} className="mt-1 flex cursor-pointer items-center gap-1.5 text-[0.8125rem] leading-none text-muted-foreground after:absolute after:inset-0">
             {control && <FlagIcon className="size-3.5 text-gold-bright" aria-label="In control" />}
             Rank {rank} of {g.players.length}
-          </p>
+            <ChevronDownIcon className="size-3.5" aria-label="Show scoreboard" />
+          </button>
         </div>
         <span className={cn('shrink-0 font-display text-2xl leading-none', player.score < 0 ? 'text-incorrect-bright' : 'text-white')} aria-label={`Your score ${usd(player.score)}`}>
           {usd(player.score)}
@@ -536,6 +541,9 @@ const PlayerView: React.FC = () => {
         </div>
       )}
       {view}
+      <Sheet open={scores} onOpenChange={setScores} container={root} title="Scoreboard" description="Everyone, highest first.">
+        <RankedList players={g.players} meId={player.id} />
+      </Sheet>
     </div>
   );
 };

@@ -272,8 +272,8 @@ export function MenuSheet({ open, onOpenChange, container }: SheetProps) {
           <h3 className="px-4 pb-1 pt-3 font-ui text-[0.8125rem] font-bold uppercase tracking-[0.12em] text-muted-foreground">{g.phonesOnly ? 'On the phones' : 'Audience board'}</h3>
           <SettingRow label={g.phonesOnly ? 'Show scores on phones' : 'Show scores on board'} checked={!!g.showScoresOnBoard} onChange={(v) => updateSettings({ showScoresOnBoard: v })}>
             {g.phonesOnly
-              ? "Off by default. When on, every phone shows everyone's standings. Your own score always shows."
-              : 'Off by default. When on, a score strip sits under the board and fits any number of players.'}
+              ? "When on, every phone keeps the scores under the board. Players can always tap their rank to see them."
+              : 'A scoreboard along the bottom of the TV that fits any number of players.'}
           </SettingRow>
           <SettingRow label="Show who's in control" checked={g.showControl !== false} onChange={(v) => updateSettings({ showControl: v })}>
             {g.phonesOnly ? 'Phones name the player who picks next. It never shows scores.' : 'A thin bar names the player who picks next. It never shows scores.'}

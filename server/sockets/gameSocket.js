@@ -65,7 +65,7 @@ function createDefaultGameState(gameId, settings) {
     dailyDoublePlayerId: null,
     dailyDoubleWager: null,          // Confirmed wager; the clue shows once this is set
     dailyDoubleSubmittedWager: null, // Wager the player locked on their own device, waiting for the host to show the clue
-    showScoresOnBoard: false, // Host setting: show the score strip on the audience board
+    showScoresOnBoard: true,  // Host setting: show the score strip on the audience board
     showControl: true,        // Host setting: show who has control of the board
     phonesOnly: false,        // Host setting: no shared board. Phones show the board, the clue and the results
     playerPicks: false,       // Host setting (phones-only rooms): the player in control picks the next clue on their phone
