@@ -15,10 +15,10 @@ import { Signature, SignaturePad } from './jeopardy/signature';
 import { HowToPlay } from './HowToPlay';
 import { SignName } from './SignName';
 import { BuzzPad } from './jeopardy/buzzer';
-import { Centered, Heading } from './jeopardy/phone';
+import { Centered, Heading, RevealCard } from './jeopardy/phone';
 import { PhoneStage } from './PhoneGame';
 import type { PhoneBuzzer } from './PhoneGame';
-import { ddMax, ddStep, finalClue, findActive, hasAnswer, hasWager, isTied, maxFinalWager, ordinal, playerById, rankOf, sortedByScore, usd } from '../utils/game';
+import { answerCard, ddMax, ddStep, finalClue, findActive, hasAnswer, hasWager, isTied, maxFinalWager, ordinal, playerById, rankOf, sortedByScore, usd } from '../utils/game';
 
 const NAME_MAX = 40;
 
@@ -190,6 +190,12 @@ function RevealView({ me }: { me: Player }) {
       <dl className="rounded-md border bg-studio-900 p-3 text-base">
         <dt className="font-ui text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">Your response</dt>
         <dd className="mt-0.5 font-clue font-bold [overflow-wrap:anywhere]">{me.finalAnswer?.trim() ? me.finalAnswer : 'No response'}</dd>
+        {g.finalResponse && (
+          <>
+            <dt className="mt-3 font-ui text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">Correct answer</dt>
+            <dd className="mt-0.5 font-clue font-bold text-gold-bright [overflow-wrap:anywhere]">{g.finalResponse}</dd>
+          </>
+        )}
       </dl>
     </Centered>
   );
@@ -468,6 +474,7 @@ const PlayerView: React.FC = () => {
     buzzer = { state: 'waiting', hint: 'Waiting for the host.', short: 'Waiting for the host.' };
   }
 
+  const answer = answerCard(g, player.id);
   let view: React.ReactNode;
   if (g.phase === GamePhase.GAME_OVER) {
     view = <OverView me={player} />;
@@ -486,6 +493,8 @@ const PlayerView: React.FC = () => {
         <p className="text-base leading-snug text-muted-foreground">The host will start the next round. Look at the board.</p>
       </Centered>
     );
+  } else if (answer) {
+    view = <RevealCard {...answer} />;
   } else if (g.phase === GamePhase.BOARD || !g.activeClueId) {
     view = (
       <Centered>

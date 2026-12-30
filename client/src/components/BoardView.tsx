@@ -2,8 +2,8 @@ import { Signature } from './jeopardy/signature';
 import React from 'react';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
-import { BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
-import { finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
+import { AnswerScreen, BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
+import { answerCard, finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
 import { RoomInvite } from './RoomInvite';
 
 /**
@@ -19,6 +19,7 @@ const BoardView: React.FC = () => {
   const tvPlayers = toTv(g.players);
   const isFinal = g.round === 'FINAL_JEOPARDY';
   const fj = finalClue(g);
+  const answer = answerCard(g);
 
   let main: React.ReactNode = null;
   let strip = false;
@@ -53,6 +54,9 @@ const BoardView: React.FC = () => {
       case GamePhase.BOARD:
         if (isFinal && fj) {
           main = <FinalCategoryScreen category={fj.category.title} note="Place your wagers" />;
+        } else if (answer) {
+          strip = showScores;
+          main = <AnswerScreen category={answer.category} label={answer.label} answer={answer.answer} tone={answer.tone} headline={[answer.headline, answer.amount].filter(Boolean).join(' · ')} />;
         } else {
           strip = showScores;
           bar = !!control;
@@ -108,6 +112,7 @@ const BoardView: React.FC = () => {
               wager={answering.wager ?? 0}
               verdict={judged && answering.finalAnswerCorrect !== undefined ? (answering.finalAnswerCorrect ? 'correct' : 'incorrect') : undefined}
               total={judged ? answering.score : undefined}
+              correctResponse={g.finalResponse ?? undefined}
             />
           );
         } else if (fj) {

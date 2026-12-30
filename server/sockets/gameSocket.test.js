@@ -405,9 +405,8 @@ for (const [label, settings] of [['a TV room', undefined], ['a phones-only room'
       assert.deepEqual(allClues(game).map(keys), [hidden, hidden, hidden, hidden]);
       assert.equal(allClues(game)[0].isCompleted, true);
       assert.doesNotMatch(text(game), /Question|isDailyDouble|\/media\/|Answer [bcd]/);
-      // A TV never gets a response. A phone gets the one just played, which is how the response reaches every phone.
-      assert.equal(game.lastReveal?.answer, tv ? undefined : 'Answer a');
-      if (tv) assert.doesNotMatch(text(game), /Answer [a-z]/);
+      // Every screen gets the response just played, and no other
+      assert.equal(game.lastReveal?.answer, 'Answer a');
     }
 
     host.emit('host:openClue', { clueId: 'b' });
@@ -432,7 +431,7 @@ for (const [label, settings] of [['a TV room', undefined], ['a phones-only room'
     for (const game of await everyone()) {
       assert.deepEqual(allClues(game).map(keys), [hidden, hidden, hidden, hidden]);
       assert.doesNotMatch(text(game), /Question|isDailyDouble|\/media\/|Answer [acd]/);
-      if (tv) assert.doesNotMatch(text(game), /Answer [a-z]/);
+      assert.equal(game.lastReveal?.answer, 'Answer b');
     }
     assert.equal(allClues(await state(host))[1].answer, 'Answer b');
 
@@ -586,16 +585,15 @@ test('phones-only rooms reveal each correct response for a few seconds, and only
   host.emit('host:skipClue', {});
   assert.equal(await reveal(), null);
 
-  // Switching to a TV room takes it away, and a TV room never shows one
+  // A TV room shows it too, and switching rooms keeps it
   host.emit('host:openClue', { clueId: 'h' });
   host.emit('host:skipClue', {});
   assert.equal((await reveal()).clueId, 'h');
   host.emit('host:updateSettings', { settings: { phonesOnly: false } });
-  assert.equal(await reveal(), null);
+  assert.equal((await reveal()).clueId, 'h');
   host.emit('host:openClue', { clueId: 'i' });
   host.emit('host:skipClue', {});
-  assert.equal(await reveal(), null);
-  assert.doesNotMatch(text(await read(host)), /Answer [a-z]/);
+  assert.equal((await reveal()).answer, 'Answer i');
 });
 
 test('the room mode is chosen when the game is created, ignores anything else, switches later and survives a new game', { timeout: 5000 }, async t => {
@@ -913,4 +911,51 @@ test('a new game waits in the lobby until the host starts it, and the host sees 
   // The next game in the same room starts straight away
   await host.emitWithAck('host:loadGame', { gameId, game: { title: 'T' }, rounds });
   assert.equal((await state(host)).lobby, false);
+});
+
+test('a wrong answer keeps the response secret while others can buzz, and shows it when nobody is left', { timeout: 5000 }, async t => {
+  const { client, gameId, host } = await setup(t);
+  const [one, two, tv] = [client(), client(), client()];
+  const ana = await seat(one, gameId, 'Ana');
+  const ben = await seat(two, gameId, 'Ben');
+  await join(tv, gameId, 'board');
+  host.emit('host:addPlayer', { playerName: 'Never joined' }); // Cannot buzz, so must not hold the clue open
+  host.emit('host:startRound', { round: 'JEOPARDY', categories: [{ id: 'c', title: 'C', clues: [clue('a')] }] });
+  host.emit('host:openClue', { clueId: 'a' });
+  host.emit('host:armBuzzers', {});
+  await winBuzz(host, one, ana.playerId);
+  let next = nextState(tv, g => g.missedPlayerIds.length === 1);
+  host.emit('host:handleJudgment', { correct: false });
+  const open = await next;
+  assert.deepEqual([open.phase, open.buzzersOpen, open.lastReveal], ['CLUE', true, null]);
+  assert.doesNotMatch(text(open), /Answer a/);
+
+  await winBuzz(host, two, ben.playerId);
+  next = nextState(tv, g => g.lastReveal);
+  host.emit('host:handleJudgment', { correct: false });
+  const done = await next;
+  assert.deepEqual([done.phase, done.lastReveal.answer, done.lastReveal.playerId], ['BOARD', 'Answer a', null]);
+  assert.equal(allClues(done)[0].isCompleted, true);
+  assert.ok(done.players.filter(p => p.name !== 'Never joined').every(p => p.score < 0));
+});
+
+test('the Final response is shown once the last player is judged', { timeout: 5000 }, async t => {
+  const { client, gameId, host } = await setup(t);
+  const [one, two, tv] = [client(), client(), client()];
+  const ana = await seat(one, gameId, 'Ana');
+  const ben = await seat(two, gameId, 'Ben');
+  await join(tv, gameId, 'board');
+  host.emit('host:startRound', { round: 'FINAL_JEOPARDY', categories: [{ id: 'f', title: 'Final', clues: [clue('f')] }] });
+  host.emit('host:openClue', { clueId: 'f' });
+  host.emit('host:setFinalRevealPhase', {});
+  const judge = async (playerId, correct) => {
+    const judged = nextState(tv, g => g.players.find(p => p.id === playerId).isFinalAnswerJudged);
+    host.emit('host:revealPlayerFinal', { playerId });
+    host.emit('host:handleJudgment', { correct });
+    return judged;
+  };
+  const first = await judge(ana.playerId, true);
+  assert.equal(first.finalResponse, null);
+  assert.doesNotMatch(text(first), /Answer f/);
+  assert.equal((await judge(ben.playerId, false)).finalResponse, 'Answer f');
 });

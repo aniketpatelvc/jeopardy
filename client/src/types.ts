@@ -66,7 +66,7 @@ export interface LoadedGameInfo {
 export interface Reveal {
   clueId: string;
   answer: string;
-  until: number; // Server time the card ends; the server clears it, so phones just show it while it is in the state
+  until: number; // Server time the card ends; the server clears it, so screens just show it while it is in the state
   playerId: string | null; // Who answered: the player judged correct, or the Daily Double player. null when nobody got it
   correct: boolean | null;
   amount: number; // What the answer was worth: the clue value, or the Daily Double wager
@@ -95,7 +95,8 @@ export interface GameState {
   playerPicks?: boolean; // Host setting, phones-only rooms: the player in control picks the next clue on their phone (default off)
   controlPlayerId?: string | null; // Last player to answer correctly
   missedPlayerIds?: string[]; // Players who missed the current clue; they cannot buzz again until the next clue
-  lastReveal?: Reveal | null; // Phones-only rooms: the correct response of the clue just played
+  finalResponse?: string | null; // Final Jeopardy's correct response, once every player has been judged
+  lastReveal?: Reveal | null; // The correct response of the clue just played
   armTimestamp?: number | null; // Server time when buzzers were last armed
   lobby?: boolean; // Loaded but not started: the board and phones show the way in until the host starts
   boardConnected?: boolean; // An audience board is open somewhere

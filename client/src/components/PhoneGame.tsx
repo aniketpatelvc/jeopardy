@@ -12,7 +12,7 @@ import { BuzzPad } from './jeopardy/buzzer';
 import type { BuzzerState } from './jeopardy/buzzer';
 import { Sheet } from './jeopardy/sheet';
 import { AnsweringBar, Centered, DailyDoubleCard, FinalRevealCard, Heading, PadNote, PhoneBoard, PhoneClueCard, PickBar, RankedList, RevealCard, StandingsStrip, StatusBar } from './jeopardy/phone';
-import { ddStep, finalClue, findActive, ordinal, playerById, rankOf, roundName, usd } from '../utils/game';
+import { answerCard, ddStep, finalClue, findActive, ordinal, playerById, rankOf, roundName, usd } from '../utils/game';
 
 /** What this player's buzzer shows and does. PlayerView works it out once; the room's layout decides how big to draw it. */
 export type PhoneBuzzer = { state: BuzzerState; hint: string; short: string; onPress?: () => void };
@@ -82,10 +82,8 @@ function PickStage({ me, container }: { me: Player; container: HTMLElement | nul
     if (myTurn && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(80);
   }, [myTurn]);
 
-  const reveal = g.lastReveal && g.lastReveal.clueId !== hidden ? g.lastReveal : null;
-  const found = reveal ? g.categories.flatMap((c) => c.clues.map((clue) => ({ category: c, clue }))).find((x) => x.clue.id === reveal.clueId) : undefined;
-  const who = reveal ? playerById(g, reveal.playerId) : undefined;
-  const you = who?.id === me.id;
+  const card = answerCard(g, me.id);
+  const reveal = card && card.clueId !== hidden ? card : null;
   const standings = (flat?: boolean) =>
     showScores ? <StandingsStrip players={g.players} meId={me.id} onAll={() => setEveryone(true)} flat={flat} className={flat ? undefined : 'phone-landscape:col-start-1 phone-landscape:row-start-2'} /> : null;
 
@@ -104,14 +102,7 @@ function PickStage({ me, container }: { me: Player; container: HTMLElement | nul
   return (
     <>
       {reveal ? (
-        <RevealCard
-          category={found?.category.title ?? ''}
-          label={reveal.dailyDouble ? `Daily Double · ${usd(reveal.amount)}` : found ? usd(found.clue.value) : ''}
-          answer={reveal.answer}
-          tone={!who ? 'quiet' : reveal.correct ? 'ok' : 'bad'}
-          headline={!who ? 'Nobody got it' : `${you ? 'You' : who.name} ${reveal.correct ? 'got it' : 'missed'}`}
-          amount={who ? `${reveal.correct ? '+' : '-'}${usd(reveal.amount)}` : undefined}
-        >
+        <RevealCard {...reveal}>
           {picking && (
             <div className="shrink-0 bg-background p-3">
               <Button size="lg" className="w-full" onClick={() => setHidden(reveal.clueId)}>
@@ -244,6 +235,7 @@ function FinalReveal({ me }: { me: Player }) {
         wager={showing.wager ?? 0}
         verdict={judged && showing.finalAnswerCorrect !== undefined ? (showing.finalAnswerCorrect ? 'correct' : 'incorrect') : undefined}
         total={judged ? showing.score : undefined}
+        correctResponse={g.finalResponse}
       />
     );
   }
