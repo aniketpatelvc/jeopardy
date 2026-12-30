@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activeRows, applyJob, buildGame, dropJob, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow } from './aiGame.ts';
-import { fillBlanks, IDEAS } from './ideas.ts';
 
 const clue = (text, status = 'verified') => ({ clue: text, answer: `${text} answer`, source: null, status, reason: null });
 
@@ -50,18 +49,6 @@ test('approved clues become the rounds a room loads', () => {
     assert.equal(new Set(all.flatMap(c => [c.id, ...c.clues.map(k => k.id)])).size, size * 6 + 2);
     assert.ok(all.flatMap(c => c.clues).filter(c => c.isDailyDouble).every(c => c.value >= 600));
   }
-});
-
-test('blank categories are named for the host, without repeats', () => {
-  let draft = patchRow(newDraft(), 'c1', { name: 'world capitals' });
-  draft = patchRow(draft, 'c2', { personal: true });
-  const used = IDEAS.slice(0, 50);
-  const names = activeRows(fillBlanks(draft, used)).map(r => r.name);
-  assert.deepEqual(names.slice(0, 2), ['world capitals', '']);
-  assert.equal(new Set(names).size, 7);
-  assert.ok(names.slice(2).every(n => IDEAS.includes(n) && !used.includes(n)));
-  // Once every idea has been used they come round again
-  assert.ok(activeRows(fillBlanks({ ...newDraft(), categories: 12 }, IDEAS)).every(r => r.name));
 });
 
 test('finished rows arrive once, and a failure keeps what was there', () => {

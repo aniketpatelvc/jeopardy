@@ -67,7 +67,7 @@ On a large screen the host can read ahead, see the answers and manage scores bes
 
 ### Write clues with AI
 
-Name 6 or 12 categories plus Final. Any left blank get a surprise. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. Categories marked **About us** use only the facts you type and are never searched.
+Name all 6 or 12 categories plus Final; writing starts once every one has a name. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Play this game** opens once nothing is left to review. Categories marked **About us** use only the facts you type and are never searched.
 
 Every category you write is kept under **Past categories** in that browser. Reuse one for free with **Use a past one**; new clues also avoid the 200 most recent answers. Browsers can clear this data, so use **Back up** and **Restore**. The server keeps no games.
 
