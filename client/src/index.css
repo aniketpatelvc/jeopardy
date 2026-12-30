@@ -184,9 +184,18 @@
   --animate-armed: armed 0.9s ease-in-out infinite;
   --animate-bob: bob 0.8s ease-in-out infinite;
   --animate-lamp: lamp 1.4s ease-in-out infinite;
+  --animate-tile-in: tile-in 0.28s var(--ease-broadcast) both;
+  --animate-title-in: title-in 0.4s var(--ease-broadcast) both;
+  --animate-clue-in: clue-in 0.55s var(--ease-broadcast) both;
+  --animate-dd-in: dd-in 0.9s var(--ease-broadcast) both;
   --animate-sunburst: spin 90s linear infinite;
 
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes tile-in { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
+  @keyframes title-in { from { opacity: 0; transform: rotateX(90deg); } to { opacity: 1; transform: none; } }
+  /* A clue grows out of its tile. --from-x, --from-y and --from-size say where the tile is; without them, from the middle. */
+  @keyframes clue-in { from { transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(var(--from-size, 0.2)); } to { transform: none; } }
+  @keyframes dd-in { from { opacity: 0; transform: rotate(-540deg) scale(0.05); } to { opacity: 1; transform: none; } }
   @keyframes armed {
     0%, 100% { box-shadow: 0 0.6rem 0 #020202, 0 0 0 0 rgb(77 255 94 / 0.55); }
     50% { box-shadow: 0 0.6rem 0 #020202, 0 0 0 1.4rem rgb(77 255 94 / 0); }
@@ -260,6 +269,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

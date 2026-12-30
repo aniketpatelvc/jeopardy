@@ -218,7 +218,7 @@ export function DailyDoubleCard({ caption }: { caption: string }) {
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-studio-800 px-4 text-center">
       <div className="absolute -inset-[60%] animate-sunburst bg-sunburst" aria-hidden />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,transparent_25%,rgb(5_0_46/0.85)_100%)]" aria-hidden />
-      <div className="relative space-y-3">
+      <div className="relative animate-dd-in space-y-3">
         <p className="animate-lamp font-display text-[clamp(3.25rem,19cqw,5.5rem)] uppercase leading-[0.98] tracking-[0.02em] text-gold-bright text-shadow-hard-lg">
           Daily
           <br />

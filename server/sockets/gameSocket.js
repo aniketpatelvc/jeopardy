@@ -22,7 +22,7 @@ const REVEAL_MS = 6000;
 
 // Host settings that are plain on/off switches. A room can be created with the first two; the host changes any of them later.
 const CREATE_SETTINGS = ['phonesOnly', 'playerPicks'];
-const SWITCH_SETTINGS = ['locked', 'showScoresOnBoard', 'showControl', ...CREATE_SETTINGS];
+const SWITCH_SETTINGS = ['locked', 'showScoresOnBoard', 'showControl', 'sounds', ...CREATE_SETTINGS];
 
 // Daily Double wager limits: $5 up to the player's score, or the round's top clue value if that is more
 const DAILY_DOUBLE_MIN_WAGER = 5;
@@ -67,6 +67,7 @@ function createDefaultGameState(gameId, settings) {
     dailyDoublePlayerId: null,
     dailyDoubleWager: null,          // Confirmed wager; the clue shows once this is set
     dailyDoubleSubmittedWager: null, // Wager the player locked on their own device, waiting for the host to show the clue
+    sounds: true,             // Host setting: sound effects and music, on the TV or, without one, the host's device
     showScoresOnBoard: true,  // Host setting: show the score strip on the audience board
     showControl: true,        // Host setting: show who has control of the board
     phonesOnly: false,        // Host setting: no shared board. Phones show the board, the clue and the results
@@ -143,6 +144,7 @@ function freshGameFrom(previous, gameId, keepPlayers) {
   newGame.locked = previous.locked;
   newGame.showScoresOnBoard = previous.showScoresOnBoard;
   newGame.showControl = previous.showControl;
+  newGame.sounds = previous.sounds;
   newGame.phonesOnly = previous.phonesOnly;
   newGame.playerPicks = previous.playerPicks;
   newGame.earlyBuzzPenaltyDuration = previous.earlyBuzzPenaltyDuration;
