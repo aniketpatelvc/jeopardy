@@ -15,6 +15,7 @@ export interface AiRow {
   id: string; // 'c1' to 'c12', or 'final'
   name: string;
   prompt: string;
+  difficulty: string; // One of DIFFICULTIES
   personal: boolean;
   facts: string;
   clues: AiClue[];
@@ -23,9 +24,7 @@ export interface AiRow {
   entry?: string; // The archived copy these clues are saved under
 }
 
-export interface AiSettings {
-  difficulty: string;
-}
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
 /** A job running on the server. Kept in the draft, so a reload picks it up again. */
 export interface AiJob {
@@ -37,7 +36,6 @@ export interface AiDraft {
   version: 1;
   title: string;
   categories: 6 | 12;
-  settings: AiSettings;
   rows: AiRow[];
   job: AiJob | null;
   cost?: number; // Estimated dollars spent on this draft
@@ -58,13 +56,12 @@ export const FINAL = 'final';
 const CLUES = 5;
 export const clueTotal = (row: AiRow) => (row.id === FINAL ? 1 : CLUES);
 
-const newRow = (id: string): AiRow => ({ id, name: '', prompt: '', personal: false, facts: '', clues: [], error: null, note: null });
+const newRow = (id: string): AiRow => ({ id, name: '', prompt: '', difficulty: 'Medium', personal: false, facts: '', clues: [], error: null, note: null });
 
 export const newDraft = (): AiDraft => ({
   version: 1,
   title: '',
   categories: 6,
-  settings: { difficulty: 'Medium' },
   rows: [...Array.from({ length: 12 }, (_, i) => newRow(`c${i + 1}`)), newRow(FINAL)],
   job: null,
 });
@@ -72,9 +69,18 @@ export const newDraft = (): AiDraft => ({
 export function parseDraft(json: string | null): AiDraft {
   try {
     const draft = JSON.parse(json ?? '');
-    if (draft?.version === 1 && Array.isArray(draft.rows) && draft.rows.length === 13 && draft.settings) {
-      // Clues written before the archive existed get an entry too, so they are archived like the rest
-      return { ...draft, rows: draft.rows.map((row: AiRow) => (!row.entry && hasClues(row) ? { ...row, entry: `draft-${Date.now()}:${row.id}` } : row)) };
+    if (draft?.version === 1 && Array.isArray(draft.rows) && draft.rows.length === 13) {
+      // Clues written before the archive existed get an entry too, so they are archived like the rest,
+      // and difficulty used to be one setting for the whole game
+      const { settings, ...rest } = draft;
+      return {
+        ...rest,
+        rows: draft.rows.map((row: AiRow) => ({
+          ...row,
+          difficulty: row.difficulty ?? settings?.difficulty ?? 'Medium',
+          ...(!row.entry && hasClues(row) && { entry: `draft-${Date.now()}:${row.id}` }),
+        })),
+      };
     }
   } catch {
     // No draft yet, or not one this version can read
@@ -104,7 +110,6 @@ export function jobRequest(draft: AiDraft, targets: AiJob['targets'], past: stri
   const rows = activeRows(draft);
   const whole = new Set(targets.filter((t) => !t.slot).map((t) => t.row));
   return {
-    settings: draft.settings,
     // Answers to stay clear of. Clues being replaced count too, so they do not come straight back, except in a personal
     // category, which only has the host's few facts to draw on.
     used: [...new Set([...rows.filter((row) => !(row.personal && whole.has(row.id))).flatMap((row) => row.clues.map((clue) => clue.answer)), ...past])],
@@ -114,6 +119,7 @@ export function jobRequest(draft: AiDraft, targets: AiJob['targets'], past: stri
         id,
         name: row.name,
         prompt: row.prompt,
+        difficulty: row.difficulty,
         personal: row.personal,
         facts: row.personal ? row.facts : '',
         final: id === FINAL,
