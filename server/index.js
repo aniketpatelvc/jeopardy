@@ -6,6 +6,8 @@
 var express = require('express'),
   routes = require('./routes'),
   api = require('./routes/api'),
+  ai = require('./routes/ai'),
+  hostAuth = require('./lib/hostAuth'),
   version = require('./version').getVersion(),
   path = require('path');
 
@@ -75,8 +77,9 @@ app.get('/api/seasons', api.seasons);
 app.get('/api/seasons/:id', api.season);
 app.get('/api/games/:id/status', api.gameStatus);
 app.get('/api/games/:id', api.game);
-app.post('/api/games', api.saveGame);
-app.delete('/api/games/:id', api.deleteGame);
+app.post('/api/games', hostAuth.requireHost, api.saveGame);
+app.delete('/api/games/:id', hostAuth.requireHost, api.deleteGame);
+app.use('/api/ai', ai.createAiRouter());
 
 // J-Archive proxy
 app.get('/media/*', require('./routes/proxy'));

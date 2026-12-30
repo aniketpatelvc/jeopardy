@@ -4,6 +4,7 @@
   "description": "Jeopardy practice game with React frontend and Socket.IO backend",
   "private": true,
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "body-parser": "^1.20.3",
     "cheerio": "^1.2.0",
     "compression": "^1.8.2",

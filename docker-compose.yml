@@ -19,6 +19,9 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
+      # Passed through from your shell or an untracked .env file. Never write the values here.
+      - ANTHROPIC_API_KEY
+      - HOST_PASSCODE
     volumes:
       # Mount games directory for custom games persistence
       - ./games:/usr/src/app/games

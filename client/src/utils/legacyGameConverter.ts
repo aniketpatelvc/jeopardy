@@ -1,4 +1,4 @@
-import { Category, Clue } from '../types';
+import type { Category, Clue } from '../types';
 
 /**
  * Converts legacy J! Archive game format to new Category[] structure
@@ -80,9 +80,9 @@ function convertRound(
 
     // Extract clues for this category
     for (let clueNum = 1; clueNum <= cluesPerCategory; clueNum++) {
-      // Note: J-Archive uses 'clue_FJ' for Final Jeopardy (not 'clue_FJ_1_1')
-      const clueKey = isFinal ? `clue_${roundPrefix}` : `clue_${roundPrefix}_${catNum}_${clueNum}`;
-      const clueData: LegacyClueData = data[clueKey];
+      // J-Archive names the Final Jeopardy clue 'clue_FJ'; the editor names it 'clue_FJ_1_1'
+      const written: LegacyClueData | undefined = data[`clue_${roundPrefix}_${catNum}_${clueNum}`];
+      const clueData = isFinal && !written?.clue_text ? data.clue_FJ as LegacyClueData | undefined : written;
 
       if (!clueData) {
         // Add placeholder for missing clues

@@ -25,7 +25,7 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL Vite prints. Th
 
 **Docker:** Run `docker compose up -d` or `docker build -t jeopardy .` followed by `docker run -p 3000:3000 jeopardy`. Open [http://localhost:3000/](http://localhost:3000/). See the [Docker guide](DOCKER.md) for configuration and storage.
 
-**Tests:** Run `npm test` at the root after `npm ci`, with Git installed. The Node test runner starts temporary local servers for real Socket.IO gameplay and room checks. Media tests use a local archive fixture, version tests use a disposable Git repository, and wake lock tests mock the browser API. Neither the frontend nor a running game server is required.
+**Tests:** Run `npm test` at the root after `npm ci`, with Git installed. The Node test runner starts temporary local servers for real Socket.IO gameplay and room checks. Media tests use a local archive fixture, version tests use a disposable Git repository, AI tests use fake replies that cost nothing, and wake lock tests mock the browser API. Neither the frontend nor a running game server is required.
 
 ## Host or join a room
 
@@ -66,6 +66,24 @@ On a large screen the host can read ahead, see the answers and manage scores bes
 ![Desktop host with six categories, individual clues and scores](screens/host-desktop.png)
 
 **Custom games:** Open **Editor** from home to write clues and responses, mark Daily Doubles and save the game. **Import** and **Export** use JSON files. To edit a saved game, open **Browse games → Custom Games**.
+
+**Saving needs a passcode:** Set `HOST_PASSCODE` on the server to save or delete games. Until it is set, both are refused.
+
+### Write clues with AI
+
+Open **Editor → Write with AI**, name 6 or 12 categories plus Final, then choose **Generate all**. Claude writes each category, and a second request solves the clues with web search without being shown the intended answers. A clue is **Verified** only when both answers match, one answer fits and a source was found. Anything else is rewritten once, then marked **Needs review**. You can edit, regenerate or approve every clue, and **Use this game** opens once nothing is left to review. Categories marked personal use only the facts you type and are never searched.
+
+The draft stays in that browser. If your host clears its disk on restart, use **Download**, and **Import** in the Editor to bring a game back.
+
+| Server setting | Default | Meaning |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | none | Your Claude API key. Only the server reads it. |
+| `HOST_PASSCODE` | none | Needed to generate, save and delete. Use a long one. |
+| `CLAUDE_MODEL` | `claude-sonnet-5-6` | Writes the clues. Sonnet or Haiku only; anything else is ignored. |
+| `CLAUDE_CHECK_MODEL` | `claude-haiku-5-5` | Checks the answers. Same rule. |
+| `DAILY_GENERATION_LIMIT` | 40 | Categories or single clues per day (UTC) |
+
+Each category uses at most five web searches ($0.01 each), plus two when a clue is rewritten. Final and single clues use at most two, plus two. The page shows an estimate of what the game has cost. The daily count is kept in memory, so a restart resets it: also set a monthly spend limit in the [Claude Console](https://platform.claude.com/spending/spend-limits).
 
 **Clue media:** The server proxies `/media/` requests to J! Archive over HTTPS. Some games link to files that the archive no longer serves. Those files will still return 404.
 

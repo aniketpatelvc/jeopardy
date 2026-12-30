@@ -83,7 +83,8 @@ const GamePreviewModal: React.FC<GamePreviewModalProps> = ({ gameId, onClose }) 
         categories.push({
           name: catData.category_name || 'Unknown Category',
           comments: catData.category_comments,
-          clueCount: catData.clue_count || 0,
+          // Editor games carry no count, so count the clues that are filled in
+          clueCount: catData.clue_count ?? Object.keys(data).filter((k) => k.startsWith(`${key.replace('category', 'clue')}_`) && data[k]?.clue_text).length,
         });
       }
     });

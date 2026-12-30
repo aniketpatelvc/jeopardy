@@ -13,6 +13,17 @@ function isLocalGame(id) {
   return id.startsWith('custom_') || id.startsWith('00');
 }
 
+// Local ids become file names, so they may only hold letters, digits, _ and -
+function isSafeLocalId(id) {
+  return typeof id === 'string' && isLocalGame(id) && /^[\w-]{1,100}$/.test(id);
+}
+
+// A custom game may leave out Double Jeopardy! altogether (6 categories instead of 12)
+function totalClues(id, file) {
+  var oneRound = id.startsWith('custom_') && !Object.keys(file).some(function (k) { return /^(category|clue)_DJ_/.test(k); });
+  return oneRound ? gameStatus.TOTAL_CLUES - 30 : gameStatus.TOTAL_CLUES;
+}
+
 // Clues in a local game file: editor games count filled clues, J-Archive exports count the clues present
 function localClueCount(id, file) {
   if (id.startsWith('custom_')) {
@@ -136,7 +147,8 @@ exports.season = function (req, res, next) {
         customGameLite.note = customGame.game_comments;
         customGameLite.description = "No description available";
         customGameLite.clues = localClueCount(String(customGame.id || ''), customGame);
-        customGameLite.game_complete = customGameLite.clues === gameStatus.TOTAL_CLUES;
+        customGameLite.total = totalClues(String(customGame.id || ''), customGame);
+        customGameLite.game_complete = customGameLite.clues === customGameLite.total;
         games.push(customGameLite);
       }
       res.json(games);
@@ -151,7 +163,8 @@ exports.season = function (req, res, next) {
 }
 
 exports.game = function (req, res, next) {
-  if (req.params.id.startsWith('custom_') || req.params.id.startsWith('00')) {
+  if (isLocalGame(req.params.id)) {
+    if (!isSafeLocalId(req.params.id)) return res.status(400).json({ error: 'Invalid game id' });
     fs.readFile('games/' + req.params.id + '.json', 'utf8', function (err, data) {
       if (err) {
         next(err);
@@ -248,16 +261,17 @@ function fetchArchiveGame(id, cb) {
  */
 exports.gameStatus = function (req, res) {
   var id = String(req.params.id);
-  var reply = function (clues) {
-    res.json({ id: id, game_complete: clues === gameStatus.TOTAL_CLUES, clues: clues, total: gameStatus.TOTAL_CLUES });
+  var reply = function (clues, total = gameStatus.TOTAL_CLUES) {
+    res.json({ id: id, game_complete: clues === total, clues: clues, total: total });
   };
 
   if (isLocalGame(id)) {
-    if (!/^[\w-]+$/.test(id)) return res.status(400).json({ error: 'Invalid game id' });
+    if (!isSafeLocalId(id)) return res.status(400).json({ error: 'Invalid game id' });
     fs.readFile('games/' + id + '.json', 'utf8', function (err, data) {
       if (err) return res.status(404).json({ error: 'Game not found' });
       try {
-        reply(localClueCount(id, JSON.parse(data)));
+        var file = JSON.parse(data);
+        reply(localClueCount(id, file), totalClues(id, file));
       } catch (e) {
         res.status(500).json({ error: 'Could not read the game file' });
       }
@@ -279,8 +293,8 @@ exports.saveGame = function (req, res, next) {
   try {
     var game = req.body;
 
-    // Generate ID if not provided
-    if (!game.id || (!game.id.startsWith('custom_') && !game.id.startsWith('00'))) {
+    // Generate ID if not provided, or not usable as a file name
+    if (!isSafeLocalId(game.id)) {
       game.id = 'custom_' + new Date().getTime();
     }
 
@@ -304,7 +318,7 @@ exports.deleteGame = function (req, res, next) {
     var gameId = req.params.id;
 
     // Only allow deletion of custom games
-    if (!gameId.startsWith('custom_') && !gameId.startsWith('00')) {
+    if (!isSafeLocalId(gameId)) {
       return res.status(403).json({ error: 'Can only delete custom games' });
     }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { CheckIcon, CircleDashedIcon, DownloadIcon, UploadIcon } from 'lucide-react';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { CheckIcon, CircleDashedIcon, DownloadIcon, SparklesIcon, UploadIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { LoadingState, StatusLine } from './admin/Page';
 import { useLibraryRoot } from '@/services/gameService';
+import { hostFetch, needsPasscode } from '@/services/hostApi';
+import { downloadGame, hasDoubleJeopardy } from '@/utils/aiGame';
+import { PasscodeDialog } from './PasscodeDialog';
 
 type GameRound = 'J' | 'DJ' | 'FJ';
 
@@ -88,7 +91,8 @@ function createEmptyGame(): GameData {
 function countClues(game: GameData) {
   let total = 0;
   let filled = 0;
-  ['J', 'DJ'].forEach((round) => {
+  // A game may leave out Double Jeopardy! altogether (6 categories instead of 12)
+  (hasDoubleJeopardy(game) ? ['J', 'DJ'] : ['J']).forEach((round) => {
     for (let cat = 1; cat <= 6; cat++) {
       for (let clue = 1; clue <= 5; clue++) {
         total++;
@@ -106,18 +110,21 @@ function countClues(game: GameData) {
 const EditorView: React.FC = () => {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  // The AI clue page hands over an approved game this way
+  const incoming = (useLocation().state as { game?: GameData } | null)?.game;
   const root = useLibraryRoot();
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Editor state
-  const [gameData, setGameData] = useState<GameData>(createEmptyGame());
+  const [gameData, setGameData] = useState<GameData>(() => incoming ?? createEmptyGame());
   const [currentRound, setCurrentRound] = useState<GameRound>('J');
   const [selectedCategory, setSelectedCategory] = useState<number>(1);
   const [selectedClue, setSelectedClue] = useState<number>(1);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [status, setStatus] = useState<Status | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(!!incoming);
+  const [status, setStatus] = useState<Status | null>(incoming ? { tone: 'warn', text: 'Your AI game is here but not saved yet. Tap Save changes, then Close to find it in Custom Games.' } : null);
+  const [retry, setRetry] = useState<(() => void) | null>(null); // What to do again once the passcode is entered
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -162,18 +169,7 @@ const EditorView: React.FC = () => {
         game_complete: isComplete,
       };
 
-      const response = await fetch('/api/games', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(saveData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(errorData.error || 'Failed to save game');
-      }
-
-      const result = await response.json();
+      const result = await hostFetch<{ id: string }>('/api/games', { method: 'POST', body: saveData });
       setGameData({ ...saveData, id: result.id });
       setHasUnsavedChanges(false);
       setStatus(isComplete ? { tone: 'ok', text: 'Game saved. Every clue is filled in.' } : { tone: 'warn', text: `Game saved, but it is incomplete: ${filled} of ${total} clues are filled in.` });
@@ -183,6 +179,10 @@ const EditorView: React.FC = () => {
         navigate(`${root}/editor/${result.id}`, { replace: true });
       }
     } catch (err) {
+      if (needsPasscode(err)) {
+        setRetry(() => saveGame);
+        return;
+      }
       setStatus({ tone: 'error', text: `Could not save the game: ${err instanceof Error ? err.message : 'Unknown error'}` });
       console.error('Error saving game:', err);
     } finally {
@@ -197,18 +197,14 @@ const EditorView: React.FC = () => {
 
     try {
       setDeleting(true);
-      const response = await fetch(`/api/games/${id}`, {
-        method: 'DELETE',
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(errorData.error || 'Failed to delete game');
-      }
-
+      await hostFetch(`/api/games/${id}`, { method: 'DELETE' });
       navigate(`${root}/seasons/00`);
     } catch (err) {
       setConfirmDelete(false);
+      if (needsPasscode(err)) {
+        setRetry(() => deleteGame);
+        return;
+      }
       setStatus({ tone: 'error', text: `Could not delete the game: ${err instanceof Error ? err.message : 'Unknown error'}` });
       console.error('Error deleting game:', err);
     } finally {
@@ -216,18 +212,7 @@ const EditorView: React.FC = () => {
     }
   };
 
-  const exportGame = () => {
-    const dataStr = JSON.stringify(gameData, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `jeopardy_game_${gameData.id}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  const exportGame = () => downloadGame(gameData);
 
   const importGame = async (file: File) => {
     try {
@@ -269,8 +254,11 @@ const EditorView: React.FC = () => {
 
   const updateClue = (round: GameRound, categoryNum: number, clueNum: number, field: keyof ClueData, value: any) => {
     const key = `clue_${round}_${categoryNum}_${clueNum}`;
+    const category = `category_${round}_${categoryNum}`;
     setGameData({
       ...gameData,
+      // The game skips clues whose category is missing, as when adding Double Jeopardy! to a one-round game
+      [category]: gameData[category] ?? { category_name: `CATEGORY ${categoryNum}`, category_comments: '' },
       [key]: { ...gameData[key], [field]: value },
     });
     setHasUnsavedChanges(true);
@@ -322,6 +310,11 @@ const EditorView: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               <Button onClick={saveGame} loading={saving}>
                 {saving ? 'Saving…' : hasUnsavedChanges ? 'Save changes' : 'Save'}
+              </Button>
+              <Button asChild variant="outline">
+                <Link to={`${root}/ai-clues`}>
+                  <SparklesIcon /> Write with AI
+                </Link>
               </Button>
               <Button variant="outline" onClick={() => fileRef.current?.click()}>
                 <UploadIcon /> Import
@@ -517,6 +510,8 @@ const EditorView: React.FC = () => {
           </div>
         </div>
       </main>
+
+      <PasscodeDialog open={!!retry} onClose={() => setRetry(null)} onUnlocked={() => retry?.()} />
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent className="sm:max-w-md">

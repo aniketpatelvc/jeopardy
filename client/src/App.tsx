@@ -9,6 +9,7 @@ import HostView from './components/HostView';
 import SeasonsView from './components/SeasonsView';
 import SeasonDetailView from './components/SeasonDetailView';
 import EditorView from './components/EditorView';
+import AiCluesView from './components/AiCluesView';
 import { VersionBadge } from './components/VersionBadge';
 import { RoomModeChoice } from './components/RoomMode';
 import { Button } from './components/ui/button';
@@ -122,6 +123,7 @@ const library = (
     <Route path="seasons" element={<SeasonsView />} />
     <Route path="seasons/:seasonId" element={<SeasonDetailView />} />
     <Route path="editor/:id?" element={<EditorView />} />
+    <Route path="ai-clues" element={<AiCluesView />} />
   </>
 );
 

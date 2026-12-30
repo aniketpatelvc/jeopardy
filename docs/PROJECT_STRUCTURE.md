@@ -60,8 +60,12 @@ jeopardy/
   - `GET /api/seasons/:id` - Get season details (games already checked carry `game_complete` and `clues`)
   - `GET /api/games/:id` - Get game data
   - `GET /api/games/:id/status` - `{ id, game_complete, clues, total }`; J-Archive games are fetched one at a time and cached in `.data/game-status.json` (429 when the queue is full)
-  - `POST /api/games` - Save custom game
-  - `DELETE /api/games/:id` - Delete game
+  - `POST /api/games` - Save custom game (host passcode)
+  - `DELETE /api/games/:id` - Delete game (host passcode)
+- **ai.js** - AI clue writing. Every route needs the host passcode in `X-Host-Passcode`
+  - `GET /api/ai/status` - `{ ready, model, limit, left }`
+  - `POST /api/ai/jobs` - Start writing categories; answers at once with a job id
+  - `GET /api/ai/jobs/:id` - Progress and finished clues, per category
 - **proxy.js** - Media proxy for J! Archive assets
   - `GET /media/*` - Proxy external media
 - **index.js** - Root handlers
