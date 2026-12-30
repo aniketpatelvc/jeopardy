@@ -123,7 +123,7 @@ function ClueDialog({ clue, category, value, position, busy, disabled, onClose, 
               </Badge>
             </div>
             {review && clue.reason && <p className="text-base leading-snug text-warn [overflow-wrap:anywhere]">{clue.reason}</p>}
-            {clue.status === 'verified' && !clue.source && <p className="text-base leading-snug text-studio-200">A second AI got the same answer without being shown it.</p>}
+            {clue.status === 'verified' && !clue.source && <p className="text-base leading-snug text-muted-foreground">A second AI got the same answer without being shown it.</p>}
             {clue.source && (
               <a href={clue.source} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-1.5 text-base underline underline-offset-4">
                 <ExternalLinkIcon className="size-4 shrink-0" aria-hidden />
