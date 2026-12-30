@@ -104,10 +104,11 @@ export function StatusBar({ tone = 'quiet', children }: { tone?: keyof typeof ba
   );
 }
 
-export function AnsweringBar({ name, you }: { name: string; you: boolean }) {
+export function AnsweringBar({ name, you, time }: { name: string; you: boolean; time?: string }) {
   return (
     <p role="status" className={cn(barBase, barTones.gold)}>
       <span className="min-w-0 truncate font-display text-2xl leading-none tracking-[0.02em]">{you ? 'You' : name}</span>
+      {time && <span className="shrink-0 font-display text-2xl normal-case leading-none">{time}</span>}
       <span className="shrink-0 tracking-[0.14em]">{you ? 'are answering' : 'answering'}</span>
     </p>
   );

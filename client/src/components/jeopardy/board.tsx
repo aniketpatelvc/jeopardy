@@ -220,12 +220,14 @@ export function ClueScreen({
   text = '',
   media,
   answering,
+  time,
 }: {
   category: string;
   label: string;
   text?: string;
   media?: string[];
   answering?: string | null;
+  time?: string; // Their reaction, "(0.42s)"
 }) {
   const hasMedia = !!media?.length;
   const size = hasMedia
@@ -256,6 +258,7 @@ export function ClueScreen({
       {answering && (
         <div className="absolute inset-x-0 bottom-0 flex h-[11cqh] items-center justify-center gap-[1.6cqw] bg-gold-bright px-[4cqw] text-gold-ink">
           <span className="min-w-0 truncate text-[7cqh] uppercase leading-none">{answering}</span>
+          {time && <span className="shrink-0 text-[7cqh] leading-none">{time}</span>}
           <span className="shrink-0 font-ui text-[3.4cqh] font-bold uppercase tracking-[0.14em]">answering</span>
         </div>
       )}

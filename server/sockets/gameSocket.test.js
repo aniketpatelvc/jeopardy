@@ -290,7 +290,7 @@ test('one attempt per clue survives refresh, multiple misses, cancel and rearmin
     socket.emit('sync:ping', {});
     await once(socket, 'sync:pong');
     const game = await state(host);
-    assert.equal(game.pendingWinner, null);
+    assert.deepEqual(game.buzzTimes, {});
     assert.equal(game.activePlayerId, null);
   }
   host.emit('host:startRound', { round: 'JEOPARDY', categories: [{ clues: [{ id: 'a', value: 200 }, { id: 'b', value: 400 }] }] });
@@ -958,4 +958,111 @@ test('the Final response is shown once the last player is judged', { timeout: 50
   assert.equal(first.finalResponse, null);
   assert.doesNotMatch(text(first), /Answer f/);
   assert.equal((await judge(ben.playerId, false)).finalResponse, 'Answer f');
+});
+
+// A room with a clue open and one phone per name. `delay` is each phone's one-way network delay in ms.
+async function race(t, phones) {
+  const { client, gameId, host } = await setup(t);
+  const seats = {};
+  for (const name of Object.keys(phones)) {
+    const socket = client();
+    seats[name] = { socket, ...(await seat(socket, gameId, name)) };
+  }
+  host.emit('host:startRound', { round: 'JEOPARDY', categories: [{ id: 'c', title: 'C', clues: [clue('a'), clue('b')] }] });
+  host.emit('host:openClue', { clueId: 'a' });
+  await state(host);
+  const open = async event => {
+    const opened = nextState(host, g => g.buzzersOpen);
+    host.emit(event, { correct: false });
+    return (await opened).armTimestamp;
+  };
+  // What a phone does: gets the state late, says its buzzer is green, then sends its own reaction time, late again
+  const press = async (name, opening, reactionMs, { silent } = {}) => {
+    const { socket } = seats[name], delay = phones[name];
+    if (!silent) setTimeout(() => socket.emit('player:buzzerGreen', { opening }), 2 * delay);
+    await sleep(2 * delay + reactionMs);
+    socket.emit('player:buzz', { opening, reactionMs });
+  };
+  const won = () => nextState(host, g => g.activePlayerId);
+  const nameOf = g => g.players.find(p => p.id === g.activePlayerId).name;
+  return { host, seats, open, press, won, nameOf };
+}
+
+test('the quickest reaction wins however slow that phone’s connection is, and everyone who buzzed gets a time', { timeout: 5000 }, async t => {
+  const { seats, open, press, won, nameOf, host } = await race(t, { Near: 5, Far: 120 });
+  const opening = await open('host:armBuzzers');
+  const result = won();
+  press('Near', opening, 300);
+  press('Far', opening, 260); // Arrives about 190 ms after Near's
+  const game = await result;
+  assert.equal(nameOf(game), 'Far');
+  assert.deepEqual(game.buzzTimes, { [seats.Near.playerId]: 300, [seats.Far.playerId]: 260 });
+
+  // Cancelled: a new race, with no times left over
+  const again = await open('host:cancelBuzz');
+  assert.notEqual(again, opening);
+  assert.deepEqual((await state(host)).buzzTimes, {});
+});
+
+test('the winner is picked at once when nobody else can beat them, and a sleeping phone holds it up only briefly', { timeout: 5000 }, async t => {
+  const { seats, open, press, won, nameOf } = await race(t, { Ana: 0, Ben: 0 });
+  let opening = await open('host:armBuzzers');
+  seats.Ben.socket.emit('player:buzzerGreen', { opening });
+  let result = won();
+  await press('Ana', opening, 200);
+  let from = Date.now();
+  await result;
+  assert.ok(Date.now() - from < 150, 'Ben’s phone is quick, so the wait is short');
+
+  opening = await open('host:cancelBuzz'); // Ben's phone never reports in
+  result = won();
+  await press('Ana', opening, 200);
+  from = Date.now();
+  assert.equal(nameOf(await result), 'Ana');
+  const waited = Date.now() - from;
+  assert.ok(waited > 300 && waited < 600, `waited ${waited}`);
+});
+
+test('a press from an earlier race never counts in the next one, and a double tap on Open buzzers changes nothing', { timeout: 5000 }, async t => {
+  const { host, seats, open, press, won } = await race(t, { Ana: 0, Ben: 0 });
+  const first = await open('host:armBuzzers');
+  host.emit('host:armBuzzers', {});
+  assert.equal((await state(host)).armTimestamp, first);
+  const result = won();
+  await press('Ana', first, 50);
+  await result;
+  const second = await open('host:handleJudgment'); // Ana was wrong
+  seats.Ben.socket.emit('player:buzz', { opening: first, reactionMs: 90 });
+  await sleep(450);
+  const game = await state(host);
+  assert.equal(game.activePlayerId, null);
+  assert.equal(game.buzzersOpen, true);
+  assert.equal(game.players.find(p => p.name === 'Ben').lockedOutUntil, 0);
+  const next = won();
+  await press('Ben', second, 100);
+  assert.equal((await next).activePlayerId, seats.Ben.playerId);
+});
+
+test('pressing before the phone’s buzzer is green locks out that player only, then lets them back in', { timeout: 5000 }, async t => {
+  const { host, seats, open, won } = await race(t, { Ana: 0, Ben: 0 });
+  host.emit('host:updateSettings', { settings: { earlyBuzzPenaltyDuration: 300 } });
+  const opening = await open('host:armBuzzers');
+  const locked = nextState(host, g => g.players.some(p => p.buzzerStatus === 'LOCKED'));
+  seats.Ana.socket.emit('player:buzz', { early: true });
+  assert.deepEqual((await locked).players.map(p => p.buzzerStatus), ['LOCKED', 'ARMED']);
+  seats.Ana.socket.emit('player:buzz', { opening, reactionMs: 1 });
+  assert.equal((await state(host)).activePlayerId, null);
+  await nextState(host, g => g.players.every(p => p.buzzerStatus === 'ARMED'));
+  const result = won();
+  seats.Ana.socket.emit('player:buzz', { opening, reactionMs: 320 });
+  assert.equal((await result).activePlayerId, seats.Ana.playerId);
+});
+
+test('a made-up time cannot be far from what the server saw', { timeout: 5000 }, async t => {
+  const { seats, open, won } = await race(t, { Ana: 0 });
+  const opening = await open('host:armBuzzers');
+  await sleep(1400);
+  const result = won();
+  seats.Ana.socket.emit('player:buzz', { opening, reactionMs: 1 });
+  assert.ok((await result).buzzTimes[seats.Ana.playerId] >= 390);
 });

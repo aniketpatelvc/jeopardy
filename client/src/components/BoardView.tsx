@@ -3,7 +3,7 @@ import React from 'react';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
 import { AnswerScreen, BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
-import { answerCard, finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
+import { answerCard, buzzTime, finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
 import { RoomInvite } from './RoomInvite';
 
 /**
@@ -78,6 +78,7 @@ const BoardView: React.FC = () => {
               text={active.clue.question}
               media={active.clue.media}
               answering={answering?.name}
+              time={buzzTime(g, g.activePlayerId)}
             />
           );
         }

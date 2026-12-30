@@ -82,7 +82,7 @@ interface GameState {
   activeClueId: string | null;    // Currently displayed clue
   buzzersOpen: boolean;            // Host armed buzzers
   activePlayerId: string | null;   // Player who buzzed/has control
-  lastBuzzTime: number;            // For early buzz detection
+  buzzTimes?: Record<string, number>; // Reaction in ms by player, once a buzz is won
   earlyBuzzPenaltyDuration: number; // Default 3000ms
   dailyDoublePlayerId: string | null;
   dailyDoubleWager: number | null;

@@ -90,11 +90,16 @@ export function finalClue(g: GameState): { clue: Clue; category: Category } | nu
   return category && clue ? { category, clue } : null;
 }
 
-/** Seconds between the buzzers opening and the winning buzz, when the server timestamps allow it. */
+/** Seconds from the winner's buzzer turning green to their press. */
 export function buzzDelaySeconds(g: GameState): number | null {
-  if (!g.armTimestamp || !g.lastBuzzTime) return null;
-  const ms = g.lastBuzzTime - g.armTimestamp;
-  return ms >= 0 && ms < 60000 ? ms / 1000 : null;
+  const ms = g.activePlayerId ? g.buzzTimes?.[g.activePlayerId] : undefined;
+  return ms === undefined ? null : ms / 1000;
+}
+
+/** A player's reaction time as shown beside their name, "(0.42s)", or nothing when they have not buzzed. */
+export function buzzTime(g: GameState, playerId?: string | null) {
+  const ms = playerId ? g.buzzTimes?.[playerId] : undefined;
+  return ms === undefined ? '' : `(${(ms / 1000).toFixed(2)}s)`;
 }
 
 export type TvPlayer = { id: string; name: string; score: number };

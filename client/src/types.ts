@@ -84,7 +84,7 @@ export interface GameState {
   buzzersOpen: boolean;
   activePlayerId: string | null; // The player currently answering
   players: Player[];
-  lastBuzzTime: number;
+  buzzTimes?: Record<string, number>; // playerId to reaction in ms, once someone has won the buzz
   earlyBuzzPenaltyDuration: number; // Duration in ms to lock out early buzzers
   dailyDoublePlayerId?: string | null;
   dailyDoubleWager?: number | null; // Confirmed by the host; the clue shows once this is set
@@ -97,7 +97,7 @@ export interface GameState {
   missedPlayerIds?: string[]; // Players who missed the current clue; they cannot buzz again until the next clue
   finalResponse?: string | null; // Final Jeopardy's correct response, once every player has been judged
   lastReveal?: Reveal | null; // The correct response of the clue just played
-  armTimestamp?: number | null; // Server time when buzzers were last armed
+  armTimestamp?: number | null; // Server time the buzzers last opened, which also identifies that opening
   lobby?: boolean; // Loaded but not started: the board and phones show the way in until the host starts
   boardConnected?: boolean; // An audience board is open somewhere
   loadedGame?: LoadedGameInfo | null; // Set while a library game is loaded; the server starts its later rounds, so they survive a host refresh

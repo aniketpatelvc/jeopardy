@@ -12,10 +12,10 @@ import { BuzzPad } from './jeopardy/buzzer';
 import type { BuzzerState } from './jeopardy/buzzer';
 import { Sheet } from './jeopardy/sheet';
 import { AnsweringBar, Centered, DailyDoubleCard, FinalRevealCard, Heading, PadNote, PhoneBoard, PhoneClueCard, PickBar, RankedList, RevealCard, StandingsStrip, StatusBar } from './jeopardy/phone';
-import { answerCard, ddStep, finalClue, findActive, ordinal, playerById, rankOf, roundName, usd } from '../utils/game';
+import { answerCard, buzzTime, ddStep, finalClue, findActive, ordinal, playerById, rankOf, roundName, usd } from '../utils/game';
 
 /** What this player's buzzer shows and does. PlayerView works it out once; the room's layout decides how big to draw it. */
-export type PhoneBuzzer = { state: BuzzerState; hint: string; short: string; onPress?: () => void };
+export type PhoneBuzzer = { state: BuzzerState; time?: string; hint: string; short: string; onPress?: (pressedAt: number) => void };
 
 /**
  * What a phone shows in a phones-only room: the board, the clue with a small buzzer, the correct response, the Daily
@@ -157,7 +157,7 @@ function ClueStage({ me, buzzer }: { me: Player; buzzer: PhoneBuzzer }) {
   const othersLeft = g.players.some((p) => !missed.includes(p.id));
 
   let status: React.ReactNode;
-  if (answering) status = <AnsweringBar name={answering.name} you={answering.id === me.id} />;
+  if (answering) status = <AnsweringBar name={answering.name} you={answering.id === me.id} time={buzzTime(g, answering.id)} />;
   else if (g.buzzersOpen && othersLeft) {
     status = lastMissed ? <StatusBar tone="bad">{lastMissed.id === me.id ? 'You' : lastMissed.name} missed. Buzzers open again.</StatusBar> : <StatusBar tone="ok">Buzzers are open</StatusBar>;
   } else if (g.buzzersOpen) status = <StatusBar>Everyone has tried. The host reads the response.</StatusBar>;
@@ -168,7 +168,7 @@ function ClueStage({ me, buzzer }: { me: Player; buzzer: PhoneBuzzer }) {
       <PhoneClueCard className="flex-1 phone-landscape:min-w-0" category={active.category.title} label={usd(active.clue.value)} text={active.clue.question} media={active.clue.media}>
         {status}
       </PhoneClueCard>
-      <BuzzPad compact state={buzzer.state} hint={buzzer.hint} short={buzzer.short} onPress={buzzer.onPress} />
+      <BuzzPad compact state={buzzer.state} time={buzzer.time} hint={buzzer.hint} short={buzzer.short} onPress={buzzer.onPress} />
     </div>
   );
 }

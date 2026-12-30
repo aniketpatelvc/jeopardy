@@ -1,5 +1,5 @@
 import { SignatureContext } from '@/components/jeopardy/signature';
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode, PropsWithChildren } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useLayoutEffect, useRef, ReactNode, PropsWithChildren } from 'react';
 import { GameState, GamePhase, Category, GameRound } from '../types';
 import { io, Socket } from 'socket.io-client';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -21,7 +21,8 @@ interface GameContextType {
   signName: (signature: string) => void; // The player's drawn name; empty clears it
   clearSignature: (playerId: string) => void; // Host
   rejoinAs: (playerId: string) => void;
-  buzz: (playerId: string) => void;
+  buzz: (playerId: string, pressedAt?: number) => void;
+  serverNow: () => number;
   submitWager: (playerId: string, amount: number) => void; // Final Jeopardy wager
   submitDailyDoubleWager: (playerId: string, amount: number) => void; // Daily Double wager from the player's device
   submitFinalAnswer: (playerId: string, answer: string) => void;
@@ -156,10 +157,13 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
   const [ready, setReady] = useState(!roomId);
   const socketRef = useRef<Socket | null>(null);
 
-  // Clock synchronisation — keeps an estimate of (serverTime - clientTime) so
-  // that buzz events carry a server-equivalent timestamp for fair arbitration.
+  // Estimate of (server clock - this phone's clock), so a penalty that ends at a server time counts down correctly here.
+  // Buzz times do not depend on it.
   const clockOffsetRef = useRef<number>(0);
-  const syncCompleteRef = useRef<boolean>(false);
+  const serverNow = useCallback(() => Date.now() + clockOffsetRef.current, []);
+  // The buzzers' current opening as this phone saw it. `greenAt` is when the buzzer turned green on this screen;
+  // null when the phone connected with the buzzers already open, so it cannot know.
+  const openingRef = useRef<{ id: number; greenAt: number | null; late: boolean } | null>(null);
   
   const [gameState, setGameState] = useState<GameState>({
     gameId: roomId,
@@ -172,7 +176,6 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     buzzersOpen: false,
     activePlayerId: null,
     players: [],
-    lastBuzzTime: 0,
     earlyBuzzPenaltyDuration: 3000,
     dailyDoublePlayerId: null,
     dailyDoubleWager: null,
@@ -205,13 +208,13 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     const socket = connect();
     socketRef.current = socket;
     let activeId: string | null = null;
+    let firstState = true; // The next state is the first since connecting
     const stop = (reason: string) => {
       setFailure(reason);
       socket.disconnect();
     };
 
-    // Run 3 ping-pong rounds and store the median clock offset so that buzz
-    // events can carry a server-equivalent timestamp for fair winner arbitration.
+    // Run 3 ping-pong rounds and store the median clock offset
     const syncClock = async () => {
       const samples: number[] = [];
       for (let i = 0; i < 3; i++) {
@@ -225,24 +228,17 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       }
       samples.sort((a, b) => a - b);
       clockOffsetRef.current = samples[1]; // median of 3
-      syncCompleteRef.current = true;
       console.log('[ClockSync] offset:', clockOffsetRef.current, 'ms');
     };
 
-    // Re-sync periodically, but only when buzzers are idle to avoid adding
-    // socket traffic during the latency-sensitive buzzer window.
     const resyncInterval = setInterval(() => {
       if (!socket.connected) return;
-      // Access buzzersOpen via a ref snapshot is not straightforward from inside
-      // the effect closure, so we simply re-sync; the overhead is minimal (3 RTTs).
       syncClock().catch(() => {});
     }, 60_000);
 
     socket.on('connect', () => {
       console.log('[Socket] ✓ Connected to Socket.IO server, socket.id:', socket.id);
-      // Reset clock sync state and re-synchronise on every (re)connect
-      syncCompleteRef.current = false;
-      clockOffsetRef.current = 0;
+      firstState = true;
       syncClock().catch(() => {});
 
       const credentials = role === 'host' ? { hostKey: privateLink.current || localStorage.getItem(hostStorageKey(roomId)) }
@@ -285,6 +281,10 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
         activeId = null;
         setCurrentPlayerId(null);
       }
+      const id = newGameState.buzzersOpen ? newGameState.armTimestamp ?? null : null;
+      if (id === null) openingRef.current = null;
+      else if (openingRef.current?.id !== id) openingRef.current = { id, greenAt: null, late: firstState };
+      firstState = false;
       setGameState(newGameState);
       setReady(true);
     });
@@ -357,16 +357,28 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
     socketRef.current?.emit('host:clearSignature', { playerId });
   }, []);
 
-  const buzz = useCallback((playerId: string) => {
-    console.log('buzz called:', playerId, 'socket?', !!socketRef.current);
+  // Starts this phone's stopwatch as the green buzzer is drawn, and tells the server, which learns how slow this connection is
+  const opening = role === 'player' && currentPlayerId && gameState.buzzersOpen ? gameState.armTimestamp ?? null : null;
+  useLayoutEffect(() => {
+    const current = openingRef.current;
+    if (opening === null || current?.id !== opening) return;
+    socketRef.current?.emit('player:buzzerGreen', { opening });
+    if (current.late || current.greenAt !== null) return;
+    current.greenAt = performance.now();
+    if (document.hidden) return;
+    const frame = requestAnimationFrame(() => { current.greenAt = performance.now(); });
+    return () => cancelAnimationFrame(frame);
+  }, [opening]);
+
+  /** `pressedAt` is when the finger touched the buzzer, on the performance.now() clock. */
+  const buzz = useCallback((playerId: string, pressedAt = performance.now()) => {
     if (!socketRef.current) return;
-    // Include a server-equivalent timestamp so the server can arbitrate fairly
-    // when two clients buzz within the arbitration window. Only sent after the
-    // clock sync completes; server falls back to its own time otherwise.
-    const buzzTimestamp = syncCompleteRef.current
-      ? Date.now() + clockOffsetRef.current
-      : undefined;
-    const send = () => socketRef.current?.emit('player:buzz', { gameId: currentGameId, playerId, buzzTimestamp });
+    const current = openingRef.current;
+    const race = !current ? { early: true }
+      : current.late ? { opening: current.id }
+      : current.greenAt === null || pressedAt < current.greenAt ? { early: true }
+      : { opening: current.id, reactionMs: pressedAt - current.greenAt };
+    const send = () => socketRef.current?.emit('player:buzz', { gameId: currentGameId, playerId, ...race });
     if (scheduleBuzz) scheduleBuzz(send);
     else send();
   }, [currentGameId, scheduleBuzz]);
@@ -583,6 +595,7 @@ export const GameProvider = ({ children, roomId = '', role = 'player', seat, sch
       clearSignature,
       rejoinAs,
       buzz,
+      serverNow,
       submitWager,
       submitDailyDoubleWager,
       submitFinalAnswer,
