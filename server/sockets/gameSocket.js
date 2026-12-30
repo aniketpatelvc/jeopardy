@@ -1,5 +1,5 @@
 /**
- * Game Socket.IO Handler for Jeopardy Pro v2
+ * Game Socket.IO Handler for Patel Jeopardy v2
  * Manages real-time game state synchronization between host, players, and board views
  */
 

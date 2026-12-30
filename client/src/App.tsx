@@ -24,7 +24,7 @@ function Home({ board = false }: { board?: boolean }) {
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-5 py-8">
         {/* Pieces of the board: square blue cells on black grout */}
         <div className="grid gap-1 bg-grout p-1 shadow-sheet">
-          <h1 className="bg-board-screen px-4 py-7 text-center font-display text-[clamp(2.25rem,12vw,3.5rem)] uppercase leading-none text-white text-shadow-hard-lg shadow-tile">Jeopardy Pro</h1>
+          <h1 className="bg-board-screen px-4 py-7 text-center font-display text-[clamp(2.25rem,12vw,3.5rem)] uppercase leading-none text-white text-shadow-hard-lg shadow-tile">Patel Jeopardy</h1>
           <form className="space-y-3 bg-board-cell px-4 pt-4 pb-5 shadow-tile" onSubmit={e => {
             e.preventDefault();
             if (code.length === 4) navigate(`/${board ? 'board' : 'play'}/${code}`);

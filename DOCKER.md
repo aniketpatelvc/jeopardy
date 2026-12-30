@@ -1,4 +1,4 @@
-# Docker Guide for Jeopardy Pro
+# Docker Guide for Patel Jeopardy
 
 ## Quick Start
 

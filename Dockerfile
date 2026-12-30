@@ -1,4 +1,4 @@
-# Multi-stage build for Jeopardy Pro
+# Multi-stage build for Patel Jeopardy
 # Stage 1: Build frontend
 FROM node:22-alpine AS frontend-builder
 

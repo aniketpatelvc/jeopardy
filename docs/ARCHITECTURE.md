@@ -1,4 +1,4 @@
-# Jeopardy Pro v2 - Socket.IO Architecture
+# Patel Jeopardy v2 - Socket.IO Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐

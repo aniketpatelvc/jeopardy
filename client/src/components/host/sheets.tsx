@@ -332,7 +332,7 @@ export function MenuSheet({ open, onOpenChange, container }: SheetProps) {
         </section>
         <section aria-label="About" className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2 text-muted-foreground">
           <h3 className="font-ui text-[0.8125rem] font-bold uppercase tracking-[0.12em]">About</h3>
-          <p className="text-sm">Jeopardy Pro <VersionBadge /></p>
+          <p className="text-sm">Patel Jeopardy <VersionBadge /></p>
         </section>
       </div>
     </Sheet>

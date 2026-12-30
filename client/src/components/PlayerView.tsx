@@ -45,7 +45,29 @@ function NoticeLine({ children, onDismiss }: { children: React.ReactNode; onDism
 
 /* ---------- Money forms ---------- */
 
+/** What everyone else has, to wager against. The player's own score is in the header. */
+function OtherScores({ me }: { me: Player }) {
+  const { gameState: g } = useGame();
+  const others = sortedByScore(g.players.filter((p) => p.id !== me.id));
+  if (!others.length) return null;
+  return (
+    <section aria-label="Everyone else’s scores" className="shrink-0">
+      <h3 className="mb-1.5 font-ui text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">Everyone else’s scores</h3>
+      {/* Past six, the next row shows by half, so it is clear the list scrolls */}
+      <ul className={cn('grid grid-cols-2 gap-1.5', others.length > 6 && 'max-h-[9rem] overflow-y-auto')}>
+        {others.map((p) => (
+          <li key={p.id} className={cn('flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-sm bg-podium px-2', others.length === 1 && 'col-span-2')}>
+            <span className="truncate font-ui text-[0.9375rem] font-bold uppercase tracking-[0.04em] text-studio-200">{p.name}</span>
+            <span className={cn('shrink-0 font-display text-lg leading-none', p.score < 0 ? 'text-incorrect-bright' : 'text-white')}>{usd(p.score)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function WagerForm({
+  me,
   title,
   badge,
   detail,
@@ -56,6 +78,7 @@ function WagerForm({
   locked,
   lockedHint = 'Locked in. You can change it until the host moves on.',
 }: {
+  me: Player;
   title: string;
   badge?: React.ReactNode;
   detail: React.ReactNode;
@@ -73,7 +96,7 @@ function WagerForm({
   const msg = draft === '' ? undefined : n > max ? `The most you can wager is ${usd(max)}.` : n < min ? `The minimum wager is ${usd(min)}.` : undefined;
   return (
     <form
-      className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto p-4"
+      className="flex min-h-0 flex-1 flex-col [justify-content:safe_center] gap-4 overflow-y-auto p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!bad) onLock(n);
@@ -84,6 +107,7 @@ function WagerForm({
         <Heading>{title}</Heading>
         <p className="mt-2 text-base leading-snug text-muted-foreground">{detail}</p>
       </div>
+      <OtherScores me={me} />
       <div className="space-y-1.5">
         <Label htmlFor={`${uid}-wager`}>Your wager (up to {usd(max)})</Label>
         <div className="relative">
@@ -130,6 +154,7 @@ function FinalView({ me }: { me: Player }) {
   if (g.phase === GamePhase.BOARD) {
     return (
       <WagerForm
+        me={me}
         key={me.wager ?? 'new'}
         title="Final wager"
         detail={
@@ -258,6 +283,7 @@ function DailyDoubleView({ me }: { me: Player }) {
     const max = ddMax(g, me);
     return (
       <WagerForm
+        me={me}
         key={sent ?? 'new'}
         badge={
           <Badge variant="dd" className="mb-2">
@@ -265,7 +291,7 @@ function DailyDoubleView({ me }: { me: Player }) {
           </Badge>
         }
         title="You found it"
-        detail={`Score ${usd(me.score)}. Wager $5 to ${usd(max)}. The host shows the clue once your wager is locked.`}
+        detail={'The host shows the clue once you lock your wager.'}
         min={5}
         max={max}
         value={sent ?? undefined}

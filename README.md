@@ -1,4 +1,4 @@
-# Jeopardy! Practice Game
+# Patel Jeopardy
 
 Name some categories, let AI write and check the clues, and play. Run multiple games on one server, each with a four-digit code, a private host screen, a shared audience board and phone buzzers.
 

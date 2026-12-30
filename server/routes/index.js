@@ -1,5 +1,5 @@
 exports.index = function(req, res){
-  res.send('<h1>Jeopardy Pro v2</h1><p>This server provides API endpoints. Use the React frontend at <a href="http://localhost:5173">http://localhost:5173</a> (run <code>cd client/src && npm run dev</code>)</p>');
+  res.send('<h1>Patel Jeopardy v2</h1><p>This server provides API endpoints. Use the React frontend at <a href="http://localhost:5173">http://localhost:5173</a> (run <code>cd client/src && npm run dev</code>)</p>');
 };
 
 exports.partials = function (req, res) {

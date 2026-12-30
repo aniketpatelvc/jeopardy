@@ -1,5 +1,5 @@
 ---
-name: Jeopardy Pro
+name: Patel Jeopardy
 description: An original broadcast-set design system for a living-room Jeopardy-style practice game, scaled from the TV to the host's phone.
 colors:
   studio-950: "#05002e"
@@ -124,7 +124,7 @@ components:
     height: "44px"
 ---
 
-# Design System: Jeopardy Pro
+# Design System: Patel Jeopardy
 
 The React 19 app in `client/src` uses Vite, Tailwind 4 and shadcn/ui. The design tokens live in `client/src/index.css`, the shared controls in `client/src/components/ui/` and the game components in `client/src/components/jeopardy/`. Use the [multiplayer lab](README.md#rehearse-a-multiplayer-game) to see the host, player and audience screens together.
 
@@ -313,7 +313,7 @@ The app has no player limit. Every place a player appears has a rule that holds 
 | All-scores sheet | Join order or by score. A search field appears above 6 players. Every row has a rank, the full name (wrapping, never truncated), the score and 44px minus and plus controls ($100 corrections). Add player is at the end. |
 | Judging | Whoever buzzed first is the headline. The others are one line: the first three with their delay, then "+N more". Misses are one comma-separated line. |
 | Daily Double and Final lists | The Daily Double player list scrolls and has search above 6. The Final wager and answer lists scroll, with waiting players first so the missing ones are visible. Reveal and judging is always one player on the TV at a time with a compact queue, so the work does not grow with the player count. |
-| Player's own phone | Name, score and rank among N; the top five with the player inserted if outside them. Tapping the name and rank opens a scoreboard sheet of everyone, which closes by itself when a clue or the buzzers open. |
+| Player's own phone | Name, score and rank among N; the top five with the player inserted if outside them. Tapping the name and rank opens a scoreboard sheet of everyone, which closes by itself when a clue or the buzzers open. While they wager, in a Daily Double or the Final, everyone else's scores sit above the amount, whatever the scores setting. |
 | Audience score strip (optional) | 1 row up to 6 players; 2 to 4 rows of up to 8 above that, tile height 18, 22, 28 or 32% of the frame. Names wrap to two lines then clamp; the score stays large. Above 32 players the strip shows 31 tiles and a "+N more" tile. |
 | Host, large screen | All scores in a scrolling two-column grid in the sidebar, with Manage players opening the same all-scores dialog as the phone. |
 | Rank | Ties share a rank: seven players on $0 behind a leader are all "2nd", not 2nd to 8th by join order. A player who ties the lead is told "You tied for the win". |

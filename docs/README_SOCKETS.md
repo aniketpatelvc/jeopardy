@@ -2,7 +2,7 @@
 
 ## Architecture Overview
 
-The Jeopardy Pro v2 application uses Socket.IO for real-time bidirectional communication between:
+The Patel Jeopardy v2 application uses Socket.IO for real-time bidirectional communication between:
 - **Host View**: Controls game flow, opens clues, judges answers
 - **Player Views**: Individual player screens with buzzer controls
 - **Board View**: Large display showing game board and active clues
