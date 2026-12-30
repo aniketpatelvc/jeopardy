@@ -813,3 +813,42 @@ test('with player picks on, the player who starts a round in control picks its f
   assert.deepEqual(await pick(anaPhone, 'a'), { ok: true });
   assert.equal(await open(), 'a');
 });
+
+test('an approved AI game loads and plays through to Final Jeopardy', { timeout: 5000 }, async t => {
+  const { newDraft, buildGame } = await import('../../client/src/utils/aiGame.ts');
+  const { convertLegacyGame } = await import('../../client/src/utils/legacyGameConverter.ts');
+  const draft = newDraft();
+  draft.rows.forEach(row => {
+    row.name = `Category ${row.id}`;
+    row.clues = Array.from({ length: row.id === 'final' ? 1 : 5 }, (_, i) => ({ clue: `Clue ${row.id} ${i}`, answer: `Response ${row.id} ${i}`, source: null, status: 'approved', reason: null }));
+  });
+  // The same steps the browser takes: through the saved file, then split into rounds
+  const categories = convertLegacyGame(JSON.parse(JSON.stringify(buildGame(draft))));
+  const from = prefix => categories.filter(c => c.id.startsWith(prefix));
+  const rounds = { JEOPARDY: from('j-'), DOUBLE_JEOPARDY: from('dj-'), FINAL_JEOPARDY: from('fj-') };
+
+  const { client, gameId, host } = await setup(t);
+  const phone = client();
+  const { playerId } = await seat(phone, gameId, 'Ana');
+  const screen = watch(phone);
+  const loaded = await host.emitWithAck('host:loadGame', { gameId, game: { id: 'custom_1', title: 'AI game' }, rounds });
+  assert.deepEqual([loaded.ok, loaded.round], [true, 'JEOPARDY']);
+  // Six categories: no Double Jeopardy!, so the host goes straight to Final
+  assert.deepEqual((await state(host)).loadedGame.rounds, { JEOPARDY: 6, DOUBLE_JEOPARDY: 0, FINAL_JEOPARDY: 1 });
+
+  host.emit('host:updateScore', { playerId, delta: 1000 });
+  host.emit('host:startRound', { round: 'FINAL_JEOPARDY' });
+  phone.emit('player:submitWager', { amount: 600 });
+  await screen(host);
+  const [final] = allClues(await state(host));
+  assert.equal(final.answer, 'Response final 0');
+  host.emit('host:openClue', { clueId: final.id });
+  assert.equal(allClues(await screen(host))[0].question, 'Clue final 0');
+  phone.emit('player:submitFinalAnswer', { answer: 'Response final 0' });
+  await screen(host);
+  host.emit('host:setFinalRevealPhase', {});
+  host.emit('host:revealPlayerFinal', { playerId });
+  host.emit('host:handleJudgment', { correct: true });
+  const [ana] = (await state(host)).players;
+  assert.deepEqual([ana.score, ana.finalAnswerCorrect], [1600, true]);
+});

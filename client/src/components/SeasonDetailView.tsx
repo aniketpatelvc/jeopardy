@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import GamePreviewModal from './GamePreviewModal';
+import { PasscodeDialog } from './PasscodeDialog';
 import { useLibraryRoot } from '@/services/gameService';
+import { hostFetch, needsPasscode } from '@/services/hostApi';
 import { EmptyState, ErrorState, LoadingState, Page, StatusLine } from './admin/Page';
 
 interface Game {
@@ -16,13 +18,14 @@ interface Game {
   description?: string;
   note?: string;
   game_complete?: boolean;
+  total?: number; // Clues in a full game: fewer when a custom game has no Double Jeopardy!
   clues?: number;
 }
 
 /* ---------- Complete / incomplete status ---------- */
 
 const TOTAL_CLUES = 61;
-type Status = { complete: boolean; clues: number };
+type Status = { complete: boolean; clues: number; total: number };
 type Outcome = Status | 'skip' | 'busy' | 'error';
 
 // The season page has no completeness marker, so games are checked one by one through /api/games/:id/status,
@@ -45,7 +48,7 @@ function pumpStatusJobs() {
         if (r.status === 429) return 'busy';
         if (!r.ok) return 'error';
         const d = await r.json();
-        const s = { complete: !!d.game_complete, clues: Number(d.clues) || 0 };
+        const s = { complete: !!d.game_complete, clues: Number(d.clues) || 0, total: Number(d.total) || TOTAL_CLUES };
         knownStatus.set(job.id, s);
         return s;
       })
@@ -60,7 +63,7 @@ function pumpStatusJobs() {
 
 function useGameStatus(game: Game) {
   const [status, setStatus] = useState<Status | undefined>(() =>
-    game.game_complete !== undefined ? { complete: game.game_complete, clues: game.clues ?? (game.game_complete ? TOTAL_CLUES : 0) } : knownStatus.get(game.id),
+    game.game_complete !== undefined ? { complete: game.game_complete, clues: game.clues ?? (game.game_complete ? TOTAL_CLUES : 0), total: game.total ?? TOTAL_CLUES } : knownStatus.get(game.id),
   );
   const [phase, setPhase] = useState<'idle' | 'queued' | 'error'>('idle');
   const [visible, setVisible] = useState(false);
@@ -111,16 +114,16 @@ function useGameStatus(game: Game) {
 
 function GameStatus({ game }: { game: Game }) {
   const { status, failed, ref, retry } = useGameStatus(game);
-  const missing = status ? Math.max(0, TOTAL_CLUES - status.clues) : 0;
+  const missing = status ? Math.max(0, status.total - status.clues) : 0;
   return (
     <span ref={ref} className="inline-flex min-h-7 items-center">
       {status ? (
         status.complete ? (
-          <Badge variant="ok" title={`All ${TOTAL_CLUES} clues`}>
+          <Badge variant="ok" title={`All ${status.total} clues`}>
             <CheckIcon aria-hidden /> Complete
           </Badge>
         ) : (
-          <Badge variant="warn" title={`${status.clues} of ${TOTAL_CLUES} clues`}>
+          <Badge variant="warn" title={`${status.clues} of ${status.total} clues`}>
             <TriangleAlertIcon aria-hidden /> {missing} {missing === 1 ? 'clue' : 'clues'} missing
           </Badge>
         )
@@ -149,6 +152,7 @@ const SeasonDetailView: React.FC = () => {
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [deletingGameId, setDeletingGameId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Game | null>(null);
+  const [locked, setLocked] = useState<Game | null>(null); // Waiting for the host passcode before it can be deleted
   const [result, setResult] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   const isCustomGamesSection = seasonId === '00';
@@ -178,18 +182,14 @@ const SeasonDetailView: React.FC = () => {
   const handleDeleteGame = async (game: Game) => {
     try {
       setDeletingGameId(game.id);
-      const response = await fetch(`/api/games/${game.id}`, {
-        method: 'DELETE',
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(errorData.error || 'Failed to delete game');
-      }
-
+      await hostFetch(`/api/games/${game.id}`, { method: 'DELETE' });
       setGames((all) => all.filter((g) => g.id !== game.id));
       setResult({ tone: 'ok', text: `Deleted “${game.name}”.` });
     } catch (err) {
+      if (needsPasscode(err)) {
+        setLocked(game);
+        return;
+      }
       setResult({ tone: 'error', text: `Could not delete the game: ${err instanceof Error ? err.message : 'Unknown error'}` });
       console.error('Error deleting game:', err);
     } finally {
@@ -290,6 +290,8 @@ const SeasonDetailView: React.FC = () => {
       )}
 
       {selectedGameId && <GamePreviewModal gameId={selectedGameId} onClose={() => setSelectedGameId(null)} />}
+
+      <PasscodeDialog open={!!locked} onClose={() => setLocked(null)} onUnlocked={() => locked && handleDeleteGame(locked)} />
 
       <Dialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <DialogContent className="sm:max-w-md">

@@ -1,6 +1,9 @@
 node_modules/
 public/bower_components
 games/
+# Secrets
+.env
+
 # Server caches (season list status)
 .data/
 
