@@ -212,7 +212,7 @@ function createClueWriter({ ask, model = DEFAULT_MODEL, checkModel = DEFAULT_CHE
     const place = (index, { clue, answer }) => {
       const key = answerKey(answer);
       const problem = givesAwayAnswer(clue, answer) ? 'The clue gives away its answer.'
-        : used.has(key) ? 'This answer is already on the board.'
+        : used.has(key) ? 'This answer is already on the board or in a past game.'
           : null;
       if (!problem) used.set(key, answer);
       clues[index] = { clue, answer, source: null, problem, checked: false, claimed: problem ? null : key };

@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckIcon, DownloadIcon, ExternalLinkIcon, Loader2Icon, PencilIcon, RefreshCwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { CheckIcon, DownloadIcon, ExternalLinkIcon, HistoryIcon, Loader2Icon, PencilIcon, RefreshCwIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,16 +13,20 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useWakeLock } from '@/hooks/useWakeLock';
-import { useLibraryRoot } from '@/services/gameService';
+import { useGame, useLibraryRoot } from '@/services/gameService';
 import { getAiStatus, hostFetch, HostApiError, needsPasscode, savedPasscode, type AiStatus } from '@/services/hostApi';
 import {
   activeRows, applyJob, buildGame, downloadGame, dropJob, FINAL, hasClues, jobRequest, newDraft, openWork, parseDraft, patchClue, patchRow, rowProblem,
   type AiClue, type AiDraft, type AiJob, type AiJobItem, type AiRow, type AiSettings, type ClueStatus,
 } from '@/utils/aiGame';
+import { markPlayed, parseArchive, pastAnswers, syncArchive, toRow, type SavedCategory } from '@/utils/aiArchive';
 import { Page, StatusLine } from './admin/Page';
 import { PasscodeDialog } from './PasscodeDialog';
+import { RoomModeChoice } from './RoomMode';
+import { SavedCategories } from './SavedCategories';
 
 const DRAFT_KEY = 'jeopardy_ai_draft';
+const ARCHIVE_KEY = 'jeopardy_ai_archive';
 const POLL_MS = 2500;
 
 const STEPS: Record<string, string> = { writing: 'Writing clues…', checking: 'Checking the answers…', rewriting: 'Rewriting clues that failed the check…' };
@@ -51,7 +55,16 @@ function Awake() {
 
 function useDraft() {
   const [draft, setDraft] = React.useState<AiDraft>(() => parseDraft(localStorage.getItem(DRAFT_KEY)));
+  const [archive, setArchive] = React.useState<SavedCategory[]>(() => parseArchive(localStorage.getItem(ARCHIVE_KEY)));
   const [saved, setSaved] = React.useState(true);
+  const saveArchive = React.useCallback((next: SavedCategory[]) => {
+    setArchive(next);
+    try {
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
+    } catch {
+      setSaved(false);
+    }
+  }, []);
   React.useEffect(() => {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -59,8 +72,12 @@ function useDraft() {
     } catch {
       setSaved(false);
     }
-  }, [draft]);
-  return { draft, setDraft, saved };
+    // Read it again first: another tab may have added to it
+    const stored = parseArchive(localStorage.getItem(ARCHIVE_KEY));
+    const next = syncArchive(stored, draft, Date.now());
+    if (next !== stored) saveArchive(next);
+  }, [draft, saveArchive]);
+  return { draft, setDraft, saved, archive, saveArchive };
 }
 
 function ClueCard({ clue, value, busy, disabled, onEdit, onRegenerate, onApprove }: {
@@ -101,9 +118,9 @@ function ClueCard({ clue, value, busy, disabled, onEdit, onRegenerate, onApprove
   );
 }
 
-function RowCard({ row, title, values, target, progress, running, onChange, onGenerate, onEdit, onRegenerate, onApprove }: {
+function RowCard({ row, title, values, target, progress, running, onChange, onGenerate, onReuse, onEdit, onRegenerate, onApprove }: {
   row: AiRow; title: string; values: string[]; target?: AiJob['targets'][number]; progress?: AiJobItem; running: boolean;
-  onChange: (patch: Partial<AiRow>) => void; onGenerate: () => void; onEdit: (i: number) => void; onRegenerate: (i: number) => void; onApprove: (i: number) => void;
+  onChange: (patch: Partial<AiRow>) => void; onGenerate: () => void; onReuse?: () => void; onEdit: (i: number) => void; onRegenerate: (i: number) => void; onApprove: (i: number) => void;
 }) {
   const problem = rowProblem(row);
   const busy = !!target;
@@ -152,6 +169,11 @@ function RowCard({ row, title, values, target, progress, running, onChange, onGe
           <Button variant={hasClues(row) ? 'outline' : 'secondary'} disabled={running || !!problem} onClick={onGenerate}>
             <SparklesIcon /> {hasClues(row) ? 'Regenerate all' : row.error ? 'Try again' : 'Generate'}
           </Button>
+          {onReuse && (
+            <Button variant="ghost" onClick={onReuse}>
+              <HistoryIcon /> Use a past one
+            </Button>
+          )}
           {problem && <span className="text-[0.9375rem] text-muted-foreground">{problem}</span>}
         </div>
       )}
@@ -211,7 +233,12 @@ function EditClueDialog({ clue, onClose, onSave }: { clue: AiClue; onClose: () =
 export default function AiCluesView() {
   const root = useLibraryRoot();
   const navigate = useNavigate();
-  const { draft, setDraft, saved } = useDraft();
+  const { loadGameFromApi } = useGame();
+  const { draft, setDraft, saved, archive, saveArchive } = useDraft();
+  const [phonesOnly, setPhonesOnly] = React.useState<boolean>(!!useLocation().state?.phonesOnly);
+  const [playing, setPlaying] = React.useState(false);
+  const built = React.useRef<{ draft: AiDraft; game: ReturnType<typeof buildGame> } | null>(null);
+  const [picking, setPicking] = React.useState<{ row: string | null } | null>(null); // The archive is open, for this row
   const [status, setStatus] = React.useState<AiStatus | null>(null);
   const [error, setError] = React.useState('');
   const [starting, setStarting] = React.useState(false);
@@ -272,7 +299,7 @@ export default function AiCluesView() {
     setError('');
     setStarting(true);
     try {
-      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(draft, targets) });
+      const { id, left } = await hostFetch<{ id: string; left: number }>('/api/ai/jobs', { method: 'POST', body: jobRequest(draft, targets, pastAnswers(archive)) });
       setProgress([]);
       setDraft((d) => ({ ...targets.reduce((next, { row }) => patchRow(next, row, { error: null, note: null }), d), job: { id, targets } }));
       setStatus((s) => s && { ...s, left });
@@ -285,18 +312,51 @@ export default function AiCluesView() {
     }
   }
 
+  /** The built game, the same one each time until the draft changes, so trying again does not save a second copy. */
+  function currentGame() {
+    if (built.current?.draft !== draft) built.current = { draft, game: buildGame(draft) };
+    return built.current.game;
+  }
+
+  async function play() {
+    setError('');
+    setPlaying(true);
+    try {
+      const { id } = await hostFetch<{ id: string }>('/api/games', { method: 'POST', body: currentGame() });
+      const code = await loadGameFromApi(id, { phonesOnly });
+      saveArchive(markPlayed(syncArchive(archive, draft, Date.now()), rows.map((row) => row.entry), Date.now()));
+      // The next game starts from empty categories. Written now, because leaving the page skips the usual save.
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...newDraft(), categories: draft.categories, settings: draft.settings }));
+      } catch {
+        // The old draft stays, which is harmless
+      }
+      navigate(root || `/host/${code}`);
+    } catch (err) {
+      if (needsPasscode(err)) setRetry(() => play);
+      else setError(message(err));
+      setPlaying(false);
+    }
+  }
+
+  const inUse = new Set(draft.rows.flatMap((row) => (row.entry && hasClues(row) ? [row.entry] : [])));
   const valuesFor = (index: number) => (rows[index].id === FINAL ? ['Final'] : [1, 2, 3, 4, 5].map((n) => `$${n * (index < 6 ? 200 : 400)}`));
   const titleFor = (index: number) => (rows[index].id === FINAL ? 'Final Jeopardy' : `Category ${index + 1}${draft.categories === 12 ? (index < 6 ? ' · Jeopardy' : ' · Double Jeopardy') : ''}`);
   const editedClue = editing && draft.rows.find((r) => r.id === editing.row)?.clues[editing.index];
 
   return (
     <Page
-      title="Write with AI"
-      subtitle="Claude writes the clues, then checks each answer on the web without seeing it first."
+      title="New game"
+      subtitle="Name your categories. Claude writes the clues and checks each answer on the web."
       actions={
-        <Button asChild variant="ghost">
-          <Link to={`${root}/editor`}>Back to Editor</Link>
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => setPicking({ row: null })}>
+            <HistoryIcon /> Past categories ({archive.length})
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to={root || '/'}>{root ? 'Back to host' : 'Home'}</Link>
+          </Button>
+        </>
       }
     >
       {running && <Awake />}
@@ -353,6 +413,7 @@ export default function AiCluesView() {
             running={running}
             onChange={(patch) => setDraft((d) => patchRow(d, row.id, patch))}
             onGenerate={() => generate([{ row: row.id }])}
+            onReuse={archive.length ? () => setPicking({ row: row.id }) : undefined}
             onEdit={(index) => setEditing({ row: row.id, index })}
             onRegenerate={(index) => generate([row.id === FINAL ? { row: row.id } : { row: row.id, slot: index + 1 }])}
             onApprove={(index) => setDraft((d) => patchClue(d, row.id, index, { status: 'approved', reason: null }))}
@@ -377,11 +438,15 @@ export default function AiCluesView() {
           )}
           {status && <p className="text-[0.9375rem] text-muted-foreground">{status.left} of {status.limit} generations left today. Each category or single clue uses one.</p>}
           {!!draft.cost && <p className="text-[0.9375rem] text-muted-foreground">This game has cost about ${draft.cost.toFixed(2)} in AI so far.</p>}
+          {!root && ready && <RoomModeChoice phonesOnly={phonesOnly} onChange={setPhonesOnly} />}
           <div className="flex flex-wrap gap-3 border-t pt-4">
-            <Button size="lg" className="max-sm:w-full" disabled={!ready || running} onClick={() => navigate(`${root}/editor`, { state: { game: buildGame(draft) } })}>
-              Use this game
+            <Button size="lg" className="max-sm:w-full" loading={playing} disabled={!ready || running} onClick={play}>
+              Play this game
             </Button>
-            <Button size="lg" variant="outline" className="max-sm:w-full" disabled={!ready || running} onClick={() => downloadGame(buildGame(draft))}>
+            <Button size="lg" variant="outline" className="max-sm:w-full" disabled={!ready || running || playing} onClick={() => navigate(`${root}/editor`, { state: { game: currentGame() } })}>
+              <PencilIcon /> Open in Editor
+            </Button>
+            <Button size="lg" variant="outline" className="max-sm:w-full" disabled={!ready || running} onClick={() => downloadGame(currentGame())}>
               <DownloadIcon /> Download
             </Button>
             <Button size="lg" variant="ghost" className="max-sm:w-full" disabled={running} onClick={() => setConfirmReset(true)}>
@@ -390,11 +455,24 @@ export default function AiCluesView() {
           </div>
           <p role="status" className="text-[0.9375rem] leading-snug text-muted-foreground">
             {ready
-              ? 'Every clue is ready. Download a copy too: saved games can disappear when the server restarts. Bring it back with Import in the Editor.'
-              : `Before you can use this game: ${[missing && `${plural(missing, 'row')} still to finish`, review && `${plural(review, 'clue')} to review`].filter(Boolean).join(', ')}.`}
+              ? root
+                ? 'Every clue is ready. Playing replaces the game in this room. Players stay in, with scores reset to $0.'
+                : 'Every clue is ready. Playing opens a room for your players to join.'
+              : `Before you can play: ${[missing && `${plural(missing, 'row')} still to finish`, review && `${plural(review, 'clue')} to review`].filter(Boolean).join(', ')}.`}
           </p>
         </section>
       </div>
+
+      {picking && (
+        <SavedCategories
+          row={picking.row}
+          archive={archive}
+          inUse={inUse}
+          onChange={saveArchive}
+          onClose={() => setPicking(null)}
+          onUse={(category) => { setDraft((d) => patchRow(d, picking.row!, toRow(category))); setPicking(null); }}
+        />
+      )}
 
       <PasscodeDialog open={!!retry} onClose={() => setRetry(null)} onUnlocked={() => { loadStatus(); retry?.(); }} />
 
@@ -418,7 +496,7 @@ export default function AiCluesView() {
             <DialogDescription>This cannot be undone.</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <p className="text-base leading-snug">This clears every category and clue on this page. Saved games are not touched.</p>
+            <p className="text-base leading-snug">This clears every category and clue on this page. Written categories stay in Past categories.</p>
           </DialogBody>
           <DialogFooter className="justify-end">
             <DialogClose asChild>

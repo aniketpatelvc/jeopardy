@@ -60,7 +60,8 @@ function Home({ board = false }: { board?: boolean }) {
           <>
             <div className="mt-5 space-y-3 border-t pt-7">
               <RoomModeChoice phonesOnly={phonesOnly} onChange={setPhonesOnly} />
-              <Button size="lg" className="w-full" variant="secondary" loading={busy} onClick={host}>Host a game</Button>
+              <Button size="lg" className="w-full" variant="secondary" disabled={busy} onClick={() => navigate('/ai-clues', { state: { phonesOnly } })}>Host a new game</Button>
+              <Button className="w-full" variant="ghost" loading={busy} onClick={host}>Open a room without a game</Button>
               {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
             </div>
             <nav className="mt-3 flex flex-wrap justify-center">

@@ -10,6 +10,7 @@ function filledDraft(categories) {
   return { ...draft, rows: draft.rows.map(row => ({
     ...row,
     name: `Name ${row.id}`,
+    entry: `job:${row.id}`,
     clues: Array.from({ length: row.id === 'final' ? 1 : 5 }, (_, i) => clue(`${row.id}-${i + 1}`))
   })) };
 }
