@@ -65,13 +65,14 @@ function createDefaultGameState(gameId, settings) {
     dailyDoublePlayerId: null,
     dailyDoubleWager: null,          // Confirmed wager; the clue shows once this is set
     dailyDoubleSubmittedWager: null, // Wager the player locked on their own device, waiting for the host to show the clue
-    showScoresOnBoard: false, // Host setting: show the score strip on the audience board
+    showScoresOnBoard: true,  // Host setting: show the score strip on the audience board
     showControl: true,        // Host setting: show who has control of the board
     phonesOnly: false,        // Host setting: no shared board. Phones show the board, the clue and the results
     playerPicks: false,       // Host setting (phones-only rooms): the player in control picks the next clue on their phone
     controlPlayerId: null,    // Last player to answer correctly (picks the next clue)
     missedPlayerIds: [],      // Players who answered the current clue incorrectly; one attempt per clue, so they stay out until the next clue
-    lastReveal: null,         // Phones-only rooms: { clueId, answer, until, playerId, correct, amount } for a few seconds after a clue closes
+    lastReveal: null,         // { clueId, answer, until, playerId, correct, amount } for a few seconds after a clue closes
+    finalResponse: null,      // Final Jeopardy's correct response, once every player has been judged
     armTimestamp: null,   // Server time when buzzers were last armed
     pendingWinner: null,  // { playerId, effectiveBuzzTime } during arbitration window
     lobby: false,         // A game is loaded, but the host has not started it: the board and phones still show the way in
@@ -81,6 +82,8 @@ function createDefaultGameState(gameId, settings) {
   applySettings(game, settings, CREATE_SETTINGS);
   return game;
 }
+
+const finalAnswer = game => game.categories[0]?.clues[0]?.answer?.trim() || null;
 
 function applySettings(game, settings, keys) {
   for (const key of keys) {
@@ -185,7 +188,7 @@ module.exports = function(io, options) {
   const { revealMs = REVEAL_MS, random = randomInt, ...roomOptions } = options || {};
   const { bind, getGame, broadcast } = createRooms(io, createDefaultGameState, roomOptions);
 
-  // Marks the open clue played. In a phones-only room every phone then shows its correct response for a few seconds.
+  // Marks the open clue played. The TV and every phone then show its correct response for a few seconds.
   // `player` is who answered it: the player judged correct, or the Daily Double player either way. Nobody, when it was skipped.
   function finishClue(game, { player = null, correct = null, amount = 0 } = {}) {
     const found = findClue(game, game.activeClueId);
@@ -193,7 +196,7 @@ module.exports = function(io, options) {
     const { clue } = found;
     clue.isCompleted = true;
     game.lastReveal = null;
-    if (!game.phonesOnly || typeof clue.answer !== 'string' || !clue.answer.trim()) return;
+    if (typeof clue.answer !== 'string' || !clue.answer.trim()) return;
 
     const reveal = {
       clueId: clue.id,
@@ -205,7 +208,7 @@ module.exports = function(io, options) {
     };
     if (clue.isDailyDouble) reveal.dailyDouble = true;
     game.lastReveal = reveal;
-    // The server ends it, so every phone drops the card together whatever its own clock says.
+    // The server ends it, so every screen drops the card together whatever its own clock says.
     setTimeout(() => {
       if (getGame(game.gameId) !== game || game.lastReveal !== reveal) return;
       game.lastReveal = null;
@@ -495,6 +498,8 @@ module.exports = function(io, options) {
       if (game.round === 'FINAL_JEOPARDY') {
         player.isFinalAnswerJudged = true;
         player.finalAnswerCorrect = correct;
+        // Not before the last player is judged, or it would give away the responses still to come
+        if (game.players.every(p => p.isFinalAnswerJudged)) game.finalResponse = finalAnswer(game);
         // Stay in FINAL_REVEAL
       } else {
         // Normal gameplay
@@ -523,6 +528,18 @@ module.exports = function(io, options) {
           game.players.forEach(p => {
             p.buzzerStatus = game.missedPlayerIds.includes(p.id) ? BuzzerStatus.LOSER : BuzzerStatus.ARMED;
           });
+
+          // Nobody left to buzz: the clue is over, so show its answer
+          if (!game.players.some(p => p.isConnected && !game.missedPlayerIds.includes(p.id))) {
+            finishClue(game);
+            game.phase = GamePhase.BOARD;
+            game.activeClueId = null;
+            game.buzzersOpen = false;
+            game.missedPlayerIds = [];
+            game.armTimestamp = null;
+            game.pendingWinner = null;
+            game.players.forEach(p => { p.buzzerStatus = BuzzerStatus.IDLE; });
+          }
         }
       }
       
@@ -661,6 +678,7 @@ module.exports = function(io, options) {
       game.controlPlayerId = firstPicker(game, round, random);
       game.missedPlayerIds = [];
       game.lastReveal = null;
+      game.finalResponse = null;
       
       game.players.forEach(p => {
         p.buzzerStatus = BuzzerStatus.IDLE;
@@ -693,7 +711,6 @@ module.exports = function(io, options) {
     on('host:updateSettings', ({ gameId, settings }) => {
       const game = getGame(gameId);
       applySettings(game, settings, SWITCH_SETTINGS);
-      if (!game.phonesOnly) game.lastReveal = null;
       if (Number.isInteger(settings?.earlyBuzzPenaltyDuration) && settings.earlyBuzzPenaltyDuration >= 0) {
         game.earlyBuzzPenaltyDuration = settings.earlyBuzzPenaltyDuration;
       }

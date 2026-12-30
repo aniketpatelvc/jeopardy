@@ -2,13 +2,13 @@ import { Signature } from './jeopardy/signature';
 import React from 'react';
 import { useGame } from '../services/gameService';
 import { GamePhase } from '../types';
-import { BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
-import { finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
+import { AnswerScreen, BoardGrid, ClueScreen, ControlBar, DailyDoubleScreen, FinalCategoryScreen, FinalRevealScreen, RoundBreakScreen, ScoreStrip, StandingsScreen, TvFrame, stripLayout } from './jeopardy/board';
+import { answerCard, finalClue, findActive, playerById, roundName, toTv, usd } from '../utils/game';
 import { RoomInvite } from './RoomInvite';
 
 /**
- * The audience screen, drawn at 16:9 and letterboxed to the window. Scores stay off it unless the host turns on
- * "Show scores on board"; the control bar can be turned off the same way.
+ * The audience screen, drawn at 16:9 and letterboxed to the window. The scoreboard along the bottom and the
+ * control bar can each be turned off by the host.
  */
 const BoardView: React.FC = () => {
   const { gameState: g, isConnected } = useGame();
@@ -19,6 +19,7 @@ const BoardView: React.FC = () => {
   const tvPlayers = toTv(g.players);
   const isFinal = g.round === 'FINAL_JEOPARDY';
   const fj = finalClue(g);
+  const answer = answerCard(g);
 
   let main: React.ReactNode = null;
   let strip = false;
@@ -52,7 +53,11 @@ const BoardView: React.FC = () => {
     switch (g.phase) {
       case GamePhase.BOARD:
         if (isFinal && fj) {
+          strip = showScores;
           main = <FinalCategoryScreen category={fj.category.title} note="Place your wagers" />;
+        } else if (answer) {
+          strip = showScores;
+          main = <AnswerScreen category={answer.category} label={answer.label} answer={answer.answer} tone={answer.tone} headline={[answer.headline, answer.amount].filter(Boolean).join(' · ')} />;
         } else {
           strip = showScores;
           bar = !!control;
@@ -76,7 +81,7 @@ const BoardView: React.FC = () => {
             />
           );
         }
-        strip = showScores && !isFinal;
+        strip = showScores;
         break;
       case GamePhase.DAILY_DOUBLE: {
         const dd = playerById(g, g.dailyDoublePlayerId);
@@ -108,6 +113,7 @@ const BoardView: React.FC = () => {
               wager={answering.wager ?? 0}
               verdict={judged && answering.finalAnswerCorrect !== undefined ? (answering.finalAnswerCorrect ? 'correct' : 'incorrect') : undefined}
               total={judged ? answering.score : undefined}
+              correctResponse={g.finalResponse ?? undefined}
             />
           );
         } else if (fj) {

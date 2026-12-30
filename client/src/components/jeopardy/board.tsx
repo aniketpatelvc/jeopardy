@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { CheckIcon, XIcon } from 'lucide-react';
+
 import { cn } from '@/lib/utils';
 import { Signature } from './signature';
 import { usd as money } from '@/utils/game';
@@ -89,7 +91,7 @@ export function BoardGrid({ categories, reserve = 0 }: { categories: BoardCatego
   );
 }
 
-/* ---------- Scores and control (both optional on the board) ---------- */
+/* ---------- Scores and control (the host can turn either off) ---------- */
 
 /** Thin bar under the board: who picks next. Text, not colour alone. */
 export function ControlBar({ name }: { name: string }) {
@@ -150,7 +152,7 @@ export function ScoreStrip({
                 <Signature id={p.id} name={p.name} className={cn('h-[34cqh] shrink-0', answering ? 'text-gold-ink' : 'text-white')}>
                 <span
                   className={cn(
-                    'line-clamp-2 max-w-full text-center font-ui text-[min(21cqh,8cqw)] font-bold uppercase leading-[1.05] tracking-[0.06em] [overflow-wrap:anywhere]',
+                    'line-clamp-2 max-w-full text-center font-ui text-[min(24cqh,12.5cqw)] font-bold uppercase leading-[1.05] tracking-[0.06em] [overflow-wrap:anywhere]',
                     answering ? 'text-gold-ink' : control ? 'text-gold-bright' : 'text-studio-200',
                   )}
                 >
@@ -288,6 +290,31 @@ export function FinalCategoryScreen({ category, note }: { category: string; note
   );
 }
 
+/** The correct response, for a few seconds after a clue is over. */
+export function AnswerScreen({ category, label, answer, headline, tone }: {
+  category: string;
+  label: string;
+  answer: string;
+  headline: string;
+  tone: 'ok' | 'bad' | 'quiet';
+}) {
+  return (
+    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqh] bg-board-screen px-[7cqw] text-center">
+      <div className="absolute inset-x-[4cqw] top-[4.5cqh] flex justify-center gap-[1.2em] font-ui text-[3.8cqh] font-semibold uppercase tracking-[0.14em] text-studio-200 text-shadow-hard">
+        <span className="truncate">{category}</span>
+        <span className="shrink-0 text-gold-bright">{label}</span>
+      </div>
+      <p className="font-ui text-[4.4cqh] font-semibold uppercase tracking-[0.18em] text-studio-200 text-shadow-hard">Correct answer</p>
+      <p className={cn('max-w-[86cqw] font-clue font-bold uppercase leading-[1.2] text-gold-bright text-shadow-hard text-balance [overflow-wrap:anywhere]', answer.length <= 40 ? 'text-[12cqh]' : answer.length <= 100 ? 'text-[8cqh]' : 'text-[5.5cqh]')}>{answer}</p>
+      <p className={cn('mt-[2cqh] flex max-w-[86cqw] items-center gap-[1cqw] font-ui text-[4.8cqh] font-bold uppercase leading-tight tracking-[0.08em]', tone === 'ok' ? 'text-correct-bright' : tone === 'bad' ? 'text-incorrect-bright' : 'text-studio-200')}>
+        {tone === 'ok' && <CheckIcon className="size-[1em] shrink-0" aria-hidden />}
+        {tone === 'bad' && <XIcon className="size-[1em] shrink-0" aria-hidden />}
+        <span className="min-w-0 [overflow-wrap:anywhere]">{headline}</span>
+      </p>
+    </div>
+  );
+}
+
 export function FinalRevealScreen({
   name,
   answer,
@@ -330,7 +357,7 @@ export function FinalRevealScreen({
       )}
       {verdict && correctResponse && (
         <p className="mt-[3cqh] max-w-[84cqw] font-clue text-[4.2cqh] font-bold uppercase leading-[1.25] text-gold-bright text-shadow-hard text-balance [overflow-wrap:anywhere]">
-          <span className="mr-[1.2cqw] font-ui text-[3.2cqh] font-semibold tracking-[0.16em] text-studio-200">Correct response</span>
+          <span className="mr-[1.2cqw] font-ui text-[3.2cqh] font-semibold tracking-[0.16em] text-studio-200">Correct answer</span>
           {correctResponse}
         </p>
       )}

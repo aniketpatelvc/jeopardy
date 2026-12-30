@@ -187,7 +187,7 @@ export function RevealCard({ category, label, answer, tone, headline, amount, ch
     quiet: 'border-studio-300 bg-studio-900/60 text-studio-200',
   };
   return (
-    <section aria-label="Correct response" className="flex min-h-0 flex-1 flex-col bg-board-screen">
+    <section aria-label="Correct answer" className="flex min-h-0 flex-1 flex-col bg-board-screen">
       <header className={captionLine}>
         <span className="min-w-0 truncate">{category}</span>
         <span className="shrink-0 text-gold-bright">{label}</span>
@@ -200,7 +200,7 @@ export function RevealCard({ category, label, answer, tone, headline, amount, ch
       </p>
       <div ref={setBox} className="flex min-h-0 flex-1 overflow-y-auto">
         <div className={cn('m-auto w-full space-y-2 px-4 py-3 text-center', !box.w && 'opacity-0')}>
-          <p className="font-ui text-[0.9375rem] font-semibold uppercase tracking-[0.16em] text-studio-200">Correct response</p>
+          <p className="font-ui text-[0.9375rem] font-semibold uppercase tracking-[0.16em] text-studio-200">Correct answer</p>
           <p className="font-clue font-bold uppercase leading-[1.25] text-gold-bright text-shadow-hard text-balance [overflow-wrap:anywhere]" style={{ fontSize: size }}>
             {answer}
           </p>
@@ -232,13 +232,14 @@ export function DailyDoubleCard({ caption }: { caption: string }) {
 }
 
 /** Final Jeopardy: one player's response, wager and verdict, shown on every phone as the host reveals them. */
-export function FinalRevealCard({ name, you, answer, wager, verdict, total }: {
+export function FinalRevealCard({ name, you, answer, wager, verdict, total, correctResponse }: {
   name: string;
   you: boolean;
   answer?: string;
   wager: number;
   verdict?: 'correct' | 'incorrect';
   total?: number;
+  correctResponse?: string | null;
 }) {
   const [setBox, box] = useElementSize<HTMLElement>();
   useFontsLoaded();
@@ -279,6 +280,9 @@ export function FinalRevealCard({ name, you, answer, wager, verdict, total }: {
             </p>
           )}
         </div>
+        {verdict && correctResponse && (
+          <p className="text-lg leading-snug text-studio-200 [overflow-wrap:anywhere]">Correct answer: <strong className="font-clue text-gold-bright">{correctResponse}</strong></p>
+        )}
       </div>
     </section>
   );

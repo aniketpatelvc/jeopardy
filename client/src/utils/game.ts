@@ -105,3 +105,21 @@ export const canBuzz = (g: GameState) => g.players.filter((p) => p.isConnected !
 
 /** Players out of the open clue: one attempt per clue, so a miss keeps them out until the next clue. */
 export const outIds = (g: GameState): string[] => (g.phase === 'CLUE' && g.round !== 'FINAL_JEOPARDY' ? (g.missedPlayerIds ?? []) : []);
+
+/** What the answer card says, on the TV and on phones, or null when no clue has just ended. `meId` turns a name into "You". */
+export function answerCard(g: GameState, meId?: string) {
+  const reveal = g.lastReveal;
+  if (!reveal) return null;
+  const category = g.categories.find((c) => c.clues.some((clue) => clue.id === reveal.clueId));
+  const clue = category?.clues.find((c) => c.id === reveal.clueId);
+  const who = playerById(g, reveal.playerId);
+  return {
+    clueId: reveal.clueId,
+    category: category?.title ?? '',
+    label: reveal.dailyDouble ? `Daily Double · ${usd(reveal.amount)}` : clue ? usd(clue.value) : '',
+    answer: reveal.answer,
+    tone: !who ? ('quiet' as const) : reveal.correct ? ('ok' as const) : ('bad' as const),
+    headline: !who ? 'Nobody got it' : `${who.id === meId ? 'You' : who.name} ${reveal.correct ? 'got it' : 'missed'}`,
+    amount: who ? `${reveal.correct ? '+' : '-'}${usd(reveal.amount)}` : undefined,
+  };
+}
