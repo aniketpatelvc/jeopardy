@@ -12,6 +12,7 @@ import { useGame } from '../services/gameService';
 import { BuzzerStatus, GamePhase } from '../types';
 import type { Player } from '../types';
 import { Signature, SignaturePad } from './jeopardy/signature';
+import { HowToPlay } from './HowToPlay';
 import { SignName } from './SignName';
 import { BuzzPad } from './jeopardy/buzzer';
 import { Centered, Heading } from './jeopardy/phone';
@@ -357,7 +358,7 @@ const PlayerView: React.FC = () => {
             {isConnected ? 'Connected' : 'Connecting to the server'}
           </span>
         </header>
-        <Centered className="mx-auto w-full max-w-md justify-start pt-6">
+        <Centered className="mx-auto w-full max-w-md ![justify-content:flex-start] pt-6">
           <Heading>{g.locked ? 'Game locked' : 'Join the game'}</Heading>
           <p className="-mt-2 text-base text-muted-foreground">
             {online} {online === 1 ? 'player' : 'players'} in the game
@@ -427,6 +428,7 @@ const PlayerView: React.FC = () => {
     );
   }
 
+  const waiting = g.lobby || !g.categories.length; // The host has not started yet
   const control = g.controlPlayerId === player.id && g.showControl !== false;
   const rank = rankOf(g.players, player.id);
   const missed = (g.missedPlayerIds ?? []).includes(player.id);
@@ -487,14 +489,14 @@ const PlayerView: React.FC = () => {
   } else if (g.phase === GamePhase.BOARD || !g.activeClueId) {
     view = (
       <Centered>
-        <Heading>{!g.categories.length ? `You’re in game ${g.gameId}` : control ? 'You pick next' : 'Waiting for a clue'}</Heading>
-        <p className="text-base leading-snug text-muted-foreground">{!g.categories.length ? 'Waiting for the host to start the game.' : control ? 'Tell the host which clue you want.' : 'The host will pick the next clue from the board.'}</p>
+        <Heading>{waiting ? `You’re in game ${g.gameId}` : control ? 'You pick next' : 'Waiting for a clue'}</Heading>
+        <p className="text-base leading-snug text-muted-foreground">{waiting ? 'Waiting for the host to start the game.' : control ? 'Tell the host which clue you want.' : 'The host will pick the next clue from the board.'}</p>
         {control && (
           <Badge className="self-start">
             <FlagIcon aria-hidden /> In control
           </Badge>
         )}
-        {!g.categories.length && <SignName me={player} />}
+        {waiting && <><SignName me={player} /><HowToPlay /></>}
       </Centered>
     );
   } else {

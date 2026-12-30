@@ -886,3 +886,31 @@ test('drawn names reach every screen, apart from the game state, and only as dra
   other.emit('player:join', { playerName: 'Bo', signature: 'nonsense' });
   assert.ok((await once(other, 'player:joined'))[0].playerId);
 });
+
+test('a new game waits in the lobby until the host starts it, and the host sees the TV connect', { timeout: 5000 }, async t => {
+  const { client, gameId, host } = await setup(t, undefined, { phonesOnly: true, playerPicks: true });
+  const rounds = { JEOPARDY: [{ id: 'c', title: 'C', clues: [{ id: 'k', value: 200, question: 'Q', answer: 'A' }] }] };
+  assert.equal((await host.emitWithAck('host:loadGame', { gameId, game: { title: 'T' }, rounds, lobby: true })).ok, true);
+  assert.deepEqual([(await state(host)).lobby, (await state(host)).boardConnected], [true, false]);
+
+  const board = client();
+  let next = nextState(host, g => g.boardConnected);
+  await join(board, gameId, 'board');
+  await next;
+  const phone = client();
+  const { playerId } = await seat(phone, gameId, 'Ana');
+  assert.equal((await phone.emitWithAck('player:pickClue', { clueId: 'k' })).ok, false);
+
+  phone.emit('host:startGame', {}); // Not a host, so refused
+  assert.equal((await state(host)).lobby, true);
+  host.emit('host:startGame', {});
+  const started = await state(host);
+  assert.deepEqual([started.lobby, started.controlPlayerId], [false, playerId], 'someone who joined in the lobby picks first');
+
+  next = nextState(host, g => !g.boardConnected);
+  board.disconnect();
+  await next;
+  // The next game in the same room starts straight away
+  await host.emitWithAck('host:loadGame', { gameId, game: { title: 'T' }, rounds });
+  assert.equal((await state(host)).lobby, false);
+});

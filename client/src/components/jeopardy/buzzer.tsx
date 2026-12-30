@@ -7,77 +7,105 @@ import { cn } from '@/lib/utils';
 export type BuzzerState = 'waiting' | 'armed' | 'sent' | 'winner' | 'slow' | 'locked' | 'out' | 'offline';
 
 /** One look per buzzer state. Colour is never the only signal: every state has its own word, badge and icon. */
-const states: Record<BuzzerState, { label: string; tone: string; badge: React.ReactNode; icon?: React.ReactNode }> = {
+const states: Record<BuzzerState, { label: string; cap: string; ink: string; badge: React.ReactNode; icon?: React.ReactNode }> = {
   waiting: {
     label: 'Wait',
-    tone: 'border-input bg-studio-800 text-studio-300 shadow-key',
+    cap: 'var(--color-studio-600)',
+    ink: 'text-studio-200',
     badge: <Badge variant="wait">Buzzers closed</Badge>,
   },
   armed: {
     label: 'Buzz!',
-    tone: 'animate-armed border-correct-bright bg-correct text-white shadow-[0_0.6rem_0_#020202]',
+    cap: 'var(--color-correct)',
+    ink: 'text-white',
     badge: <Badge variant="ok">Buzzers open</Badge>,
   },
   sent: {
     label: 'Sent',
-    tone: 'border-gold-bright bg-gold-deep text-gold-ink shadow-key',
+    cap: 'var(--color-gold-deep)',
+    ink: 'text-gold-ink',
     badge: <Badge variant="warn">Checking</Badge>,
   },
   winner: {
     label: "You're up",
-    tone: 'border-gold-bright bg-gold-bright text-gold-ink shadow-[0_0.6rem_0_#020202]',
+    cap: 'var(--color-gold-bright)',
+    ink: 'text-gold-ink',
     badge: <Badge>You buzzed first</Badge>,
-    icon: <CheckIcon className="size-9" aria-hidden />,
+    icon: <CheckIcon className="size-[1em]" aria-hidden />,
   },
   slow: {
     label: 'Too slow',
-    tone: 'border-input bg-studio-900 text-studio-300 shadow-key',
+    cap: 'var(--color-studio-800)',
+    ink: 'text-studio-300',
     badge: <Badge variant="outline">Not this time</Badge>,
-    icon: <XIcon className="size-9" aria-hidden />,
+    icon: <XIcon className="size-[1em]" aria-hidden />,
   },
   locked: {
     label: 'Locked out',
-    tone: 'border-incorrect-bright bg-incorrect text-white shadow-key',
+    cap: 'var(--color-incorrect)',
+    ink: 'text-white',
     badge: <Badge variant="bad">Penalty</Badge>,
-    icon: <LockIcon className="size-9" aria-hidden />,
+    icon: <LockIcon className="size-[1em]" aria-hidden />,
   },
   out: {
     label: 'Out',
-    tone: 'border-input bg-studio-900 text-studio-300 shadow-key',
+    cap: 'var(--color-studio-800)',
+    ink: 'text-studio-300',
     badge: <Badge variant="outline">You answered</Badge>,
-    icon: <XIcon className="size-9" aria-hidden />,
+    icon: <XIcon className="size-[1em]" aria-hidden />,
   },
   offline: {
     label: 'Offline',
-    tone: 'border-input bg-studio-800 text-studio-300 shadow-key',
+    cap: 'var(--color-studio-800)',
+    ink: 'text-studio-300',
     badge: <Badge variant="warn">Reconnecting</Badge>,
   },
 };
 
 /**
- * The buzz pad. Only the waiting (early buzz) and armed states can be pressed. The full pad fills the screen; the compact
- * one (phones-only rooms) is a slim bar under the clue, or a column beside it when the phone is on its side.
+ * The buzzer: a domed button in a black housing that sinks when pressed. The whole area takes the tap, not only the dome.
+ * Only the waiting (early buzz) and armed states can be pressed. The full one fills the screen; the compact one (phones-only
+ * rooms) is a wide button under the clue, or a column beside it when the phone is on its side.
  */
 export function BuzzPad({ state, hint, short, onPress, compact }: { state: BuzzerState; hint: string; short?: string; onPress?: () => void; compact?: boolean }) {
   const s = states[state];
   const press = state === 'waiting' || state === 'armed';
-  if (compact) {
-    return (
-      <div className="flex shrink-0 flex-col gap-3 bg-background p-3 phone-landscape:w-[34cqw] phone-landscape:max-w-72 phone-landscape:justify-center">
-        <button
-          type="button"
-          disabled={!press}
-          onClick={onPress}
-          aria-label={s.label}
+  const button = (
+    <button
+      type="button"
+      disabled={!press}
+      onClick={onPress}
+      aria-label={s.label}
+      style={{ '--cap': s.cap } as React.CSSProperties}
+      className={cn(
+        'group grid w-full touch-manipulation select-none place-items-center enabled:cursor-pointer disabled:cursor-default',
+        compact ? 'h-20 phone-landscape:h-auto phone-landscape:min-h-24 phone-landscape:flex-1' : 'min-h-0 flex-1 [container-type:size]',
+      )}
+    >
+      <span
+        className={cn(
+          'buzzer-housing block',
+          compact ? 'size-full rounded-[2.5rem] p-1.5 pb-3.5 [--rise:0.5rem]' : 'size-[min(94cqw,92cqh,30rem)] rounded-full p-[4cqmin] pb-[8cqmin] [--rise:4cqmin]',
+          state === 'armed' && 'animate-armed',
+        )}
+      >
+        <span
           className={cn(
-            'flex h-16 w-full items-center justify-center gap-2 rounded-2xl border-[3px] font-display text-3xl uppercase leading-none tracking-[0.02em] transition-transform enabled:cursor-pointer enabled:active:translate-y-1 disabled:cursor-default [&_svg]:size-6',
-            'phone-landscape:h-auto phone-landscape:min-h-24 phone-landscape:flex-1 phone-landscape:flex-col',
-            s.tone,
+            'buzzer-cap flex size-full items-center justify-center text-center font-display uppercase leading-none tracking-[0.02em] group-enabled:group-active:translate-y-[calc(var(--rise)*0.75)] group-enabled:group-active:[--rise:0.15rem]',
+            compact ? 'gap-2 rounded-[2.1rem] text-3xl phone-landscape:flex-col' : 'flex-col gap-[2cqmin] rounded-[50%] px-[10cqmin] text-[min(17cqw,17cqh,5.5rem)]',
+            s.ink,
           )}
         >
           {s.icon}
           {s.label}
-        </button>
+        </span>
+      </span>
+    </button>
+  );
+  if (compact) {
+    return (
+      <div className="flex shrink-0 flex-col gap-2 bg-background p-3 phone-landscape:w-[34cqw] phone-landscape:max-w-72 phone-landscape:justify-center">
+        {button}
         <p className="line-clamp-2 min-h-5 text-center text-[0.9375rem] leading-snug text-muted-foreground" aria-live="polite">
           {short ?? hint}
         </p>
@@ -87,19 +115,7 @@ export function BuzzPad({ state, hint, short, onPress, compact }: { state: Buzze
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex justify-center">{s.badge}</div>
-      <button
-        type="button"
-        disabled={!press}
-        onClick={onPress}
-        aria-label={s.label}
-        className={cn(
-          'flex min-h-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border-[3px] font-display text-5xl uppercase leading-none tracking-[0.02em] transition-transform enabled:cursor-pointer enabled:active:translate-y-1 disabled:cursor-default',
-          s.tone,
-        )}
-      >
-        {s.icon}
-        {s.label}
-      </button>
+      {button}
       <p className="min-h-10 text-center text-[0.9375rem] leading-snug text-muted-foreground" aria-live="polite">
         {hint}
       </p>

@@ -74,6 +74,8 @@ function createDefaultGameState(gameId, settings) {
     lastReveal: null,         // Phones-only rooms: { clueId, answer, until, playerId, correct, amount } for a few seconds after a clue closes
     armTimestamp: null,   // Server time when buzzers were last armed
     pendingWinner: null,  // { playerId, effectiveBuzzTime } during arbitration window
+    lobby: false,         // A game is loaded, but the host has not started it: the board and phones still show the way in
+    boardConnected: false, // Whether an audience board is open (kept up to date in rooms.js)
     loadedGame: null,     // { id, title, rounds: { JEOPARDY, DOUBLE_JEOPARDY, FINAL_JEOPARDY } as category counts } for a library game
   };
   applySettings(game, settings, CREATE_SETTINGS);
@@ -98,6 +100,7 @@ function findClue(game, clueId) {
 function openClue(game, clueId) {
   const isDailyDouble = !!findClue(game, clueId)?.clue.isDailyDouble;
 
+  game.lobby = false;
   game.phase = isDailyDouble ? GamePhase.DAILY_DOUBLE : GamePhase.CLUE;
   game.activeClueId = clueId;
   game.buzzersOpen = false;
@@ -387,7 +390,7 @@ module.exports = function(io, options) {
         socket.emit('game:denied', { reason });
       };
       if (!game.phonesOnly || !game.playerPicks) return refuse('The host picks the clues in this game.');
-      if (game.phase !== GamePhase.BOARD || game.round === 'FINAL_JEOPARDY') return refuse('You can only pick while the board is showing.');
+      if (game.lobby || game.phase !== GamePhase.BOARD || game.round === 'FINAL_JEOPARDY') return refuse('You can only pick while the board is showing.');
       if (game.controlPlayerId !== playerId) return refuse('Only the player in control can pick a clue.');
       const found = findClue(game, clueId);
       if (!found || found.clue.isCompleted) return refuse('That clue is not on the board.');
@@ -636,6 +639,7 @@ module.exports = function(io, options) {
       const game = getGame(gameId);
       const stored = room.rounds;
       
+      game.lobby = false;
       game.round = round;
       // Without categories, play this round from the loaded game (fresh copy, nothing played yet).
       // Explicit categories are a sample or custom round, which replaces any loaded game.
@@ -801,9 +805,10 @@ module.exports = function(io, options) {
      * Each round is a Category[]. It is a new game: every player stays with their score reset to $0, and the board
      * settings are kept. The server keeps all three rounds, so host:startRound without categories (and a host refresh)
      * uses them. Starts the first round that has categories, with its first picker in control (see firstPicker).
+     * With `lobby: true` the board and phones wait on the join screen until host:startGame.
      * ack({ ok: true, players, round }) or ack({ ok: false, reason }).
      */
-    on('host:loadGame', ({ gameId, game: meta = {}, rounds = {} } = {}, ack, room) => {
+    on('host:loadGame', ({ gameId, game: meta = {}, rounds = {}, lobby = false } = {}, ack, room) => {
       const reply = typeof ack === 'function' ? ack : () => {};
       const stored = {};
       ROUNDS.forEach(r => { stored[r] = Array.isArray(rounds?.[r]) ? cloneCategories(rounds[r]) : []; });
@@ -819,6 +824,7 @@ module.exports = function(io, options) {
         title: String(meta.title || 'Untitled game'),
         rounds: { JEOPARDY: stored.JEOPARDY.length, DOUBLE_JEOPARDY: stored.DOUBLE_JEOPARDY.length, FINAL_JEOPARDY: stored.FINAL_JEOPARDY.length }
       };
+      game.lobby = lobby === true;
       game.round = first;
       game.categories = cloneCategories(stored[first]);
       game.controlPlayerId = firstPicker(game, first, random);
@@ -830,8 +836,18 @@ module.exports = function(io, options) {
       broadcast(gameId);
     });
     
+    // Everyone is in: leave the lobby. Players joined after the game was loaded, so the first picker is drawn now.
+    on('host:startGame', ({ gameId }) => {
+      const game = getGame(gameId);
+      if (!game.lobby) return;
+      game.lobby = false;
+      game.controlPlayerId = firstPicker(game, game.round, random);
+      broadcast(gameId);
+    });
+
     on('host:endRound', ({ gameId }) => {
       const game = getGame(gameId);
+      game.lobby = false;
       game.phase = GamePhase.ROUND_END;
       game.activeClueId = null;
       game.buzzersOpen = false;

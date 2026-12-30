@@ -1,5 +1,4 @@
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMedia';
@@ -8,6 +7,7 @@ import { GamePhase } from '../types';
 import { finalStep } from '../utils/game';
 import { HostBoard } from './host/large';
 import { HostBar, HostScores, Notice, ScoresPanel } from './host/parts';
+import { LobbyView } from './host/lobby';
 import { InviteSheet, MenuSheet, ScoresSheet } from './host/sheets';
 import { ClueView, DailyDoubleView, FinalPanel, GameOverView, PickView, RoundEndView, StartView } from './host/views';
 
@@ -23,15 +23,6 @@ const HostView: React.FC = () => {
   const wide = useMediaQuery('(min-width: 1024px)');
   const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = React.useState<SheetName>(null);
-
-  // A new room opens on its code, so players can join. Only once: a refresh goes to the game.
-  const { state } = useLocation();
-  const navigate = useNavigate();
-  React.useEffect(() => {
-    if (!state?.invite) return;
-    setSheet('invite');
-    navigate('.', { replace: true, state: null });
-  }, [state, navigate]);
 
   const step = finalStep(g);
   const noGame = g.categories.length === 0 && g.phase !== GamePhase.GAME_OVER;
@@ -54,6 +45,7 @@ const HostView: React.FC = () => {
 
   const panel = (slot: 'all' | 'side') => {
     if (noGame) return <StartView />;
+    if (g.lobby) return <LobbyView />;
     if (over) return <GameOverView slot={slot} />;
     if (step === 'wagers' || step === 'clue' || step === 'reveal') return <FinalPanel slot={slot} />;
     switch (g.phase) {
@@ -71,10 +63,10 @@ const HostView: React.FC = () => {
   };
 
   const mainArea = () => {
-    if (noGame)
+    if (noGame || g.lobby)
       return (
         <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
-          <StartView />
+          {noGame ? <StartView /> : <LobbyView />}
         </div>
       );
     if (over) return <GameOverView slot="main" />;
@@ -84,7 +76,7 @@ const HostView: React.FC = () => {
   };
 
   const key = `${g.phase}-${step ?? ''}-${g.activeClueId ?? ''}-${g.dailyDoublePlayerId ?? ''}`;
-  const hideScores = over || g.phase === GamePhase.FINAL_REVEAL;
+  const hideScores = over || g.lobby || g.phase === GamePhase.FINAL_REVEAL;
 
   return (
     <div ref={setRoot} className="relative h-full overflow-hidden bg-background text-foreground">
@@ -103,7 +95,7 @@ const HostView: React.FC = () => {
             <aside className="flex min-h-0 flex-col border-l bg-studio-950" aria-label="Scores and current step">
               <ScoresPanel onManage={() => setSheet('scores')} />
               <div key={key} className="contents">
-                {noGame ? <div className="flex-1" /> : panel('side')}
+                {noGame || g.lobby ? <div className="flex-1" /> : panel('side')}
               </div>
             </aside>
           </div>

@@ -69,6 +69,7 @@ module.exports = function createRooms(io, createGame, {
     const room = rooms.get(code);
     if (!room) return;
     const { game } = room;
+    game.boardConnected = room.boards.size > 0;
     io.to(`hosts:${code}`).emit('gameState:update', game);
     // Boards and phones share one state. Only a player holding Final entries that are not on screen yet gets their own copy.
     const holding = game.players.filter(p => p.socketId && holdsFinal(game, p));
@@ -127,6 +128,7 @@ module.exports = function createRooms(io, createGame, {
         room.hosts.add(socket.id);
         game.hostAwayUntil = null;
       }
+      if (role === 'board') room.boards.add(socket.id);
     }
 
     // emit('game:create', { settings }?, ack). The settings are optional, so a bare emit('game:create', ack) still works.
@@ -139,7 +141,7 @@ module.exports = function createRooms(io, createGame, {
       const hostKey = randomUUID();
       const target = {
         game: createGame(gameId, args[0]?.settings), created: Date.now(), hostKey, hosts: new Set(),
-        playerKeys: new Map(), signatures: new Map(), rounds: null
+        playerKeys: new Map(), signatures: new Map(), boards: new Set(), rounds: null
       };
       rooms.set(gameId, target);
       attach(target, 'host');
@@ -169,7 +171,7 @@ module.exports = function createRooms(io, createGame, {
       }
       reply({ ok: true, playerId });
       socket.emit('game:signatures', Object.fromEntries(room.game.players.filter(p => room.signatures.has(p.id)).map(p => [p.id, room.signatures.get(p.id)])));
-      if (role === 'host' || playerId) broadcast(gameId);
+      if (role !== 'player' || playerId) broadcast(gameId);
       else socket.emit('gameState:update', publicState(room.game));
     });
 
@@ -182,6 +184,7 @@ module.exports = function createRooms(io, createGame, {
         game.hostAwayUntil = now + grace;
         broadcast(game.gameId);
       }
+      if (room.boards.delete(socket.id)) broadcast(game.gameId);
       const player = game.players.find(p => p.id === playerId && p.socketId === socket.id);
       if (player) {
         player.isConnected = false;

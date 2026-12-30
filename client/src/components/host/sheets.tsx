@@ -198,9 +198,6 @@ export function InviteSheet(props: SheetProps) {
       <div className="flex flex-col items-center gap-3 p-4 text-center">
         {props.open && <RoomInvite hostLink />}
         {!g.phonesOnly && <p className="text-base leading-snug text-muted-foreground">On the TV, open this site, choose <strong>Show on a TV</strong> and enter {g.gameId}.</p>}
-        <Button size="xl" className="w-full" onClick={() => props.onOpenChange(false)}>
-          {g.players.length ? `Continue with ${g.players.length} ${g.players.length === 1 ? 'player' : 'players'}` : 'Go to the board'}
-        </Button>
       </div>
       <div className="border-t">
         <SettingRow label="Lock game" checked={g.locked} onChange={locked => updateSettings({ locked })}>
@@ -255,7 +252,7 @@ export function MenuSheet({ open, onOpenChange, container }: SheetProps) {
   React.useEffect(() => {
     if (!open) setConfirm(false);
   }, [open]);
-  const canEnd = g.phase === GamePhase.BOARD && g.categories.length > 0 && g.round !== 'FINAL_JEOPARDY';
+  const canEnd = !g.lobby && g.phase === GamePhase.BOARD && g.categories.length > 0 && g.round !== 'FINAL_JEOPARDY';
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} container={container} title="Game menu" description={g.loadedGame ? `Hosting ${g.loadedGame.title}.` : 'Board settings and game actions.'}>
