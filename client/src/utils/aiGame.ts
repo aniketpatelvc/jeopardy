@@ -42,6 +42,7 @@ export interface AiDraft {
   rows: AiRow[];
   job: AiJob | null;
   cost?: number; // Estimated dollars spent on this draft
+  phonesOnly?: boolean; // How the room will be played
 }
 
 export interface AiJobItem {

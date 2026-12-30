@@ -1,6 +1,6 @@
 import React from 'react';
 import { HashRouter, Routes, Route, Link, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRightIcon, LibraryIcon, PencilIcon, TvIcon } from 'lucide-react';
+import { ArrowRightIcon, DoorOpenIcon, LibraryIcon, PencilIcon, TvIcon } from 'lucide-react';
 import { createRoom, GameProvider } from './services/gameService';
 import { useWakeLock } from './hooks/useWakeLock';
 import BoardView from './components/BoardView';
@@ -11,7 +11,6 @@ import SeasonDetailView from './components/SeasonDetailView';
 import EditorView from './components/EditorView';
 import AiCluesView from './components/AiCluesView';
 import { VersionBadge } from './components/VersionBadge';
-import { RoomModeChoice } from './components/RoomMode';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
@@ -25,12 +24,11 @@ function Home({ board = false }: { board?: boolean }) {
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [phonesOnly, setPhonesOnly] = React.useState(false);
 
   async function host() {
     setBusy(true);
     try {
-      navigate(`/host/${await createRoom(undefined, { phonesOnly })}`);
+      navigate(`/host/${await createRoom()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create a game.');
       setBusy(false);
@@ -39,35 +37,42 @@ function Home({ board = false }: { board?: boolean }) {
 
   return (
     <main className="h-full overflow-y-auto bg-stage text-foreground">
-      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-6 py-8">
-        <h1 className="text-center font-display text-[clamp(2.75rem,12vw,4rem)] uppercase leading-none text-gold-bright text-shadow-hard">Jeopardy Pro</h1>
-        <form className="mt-10 space-y-3" onSubmit={e => {
-          e.preventDefault();
-          if (code.length === 4) navigate(`/${board ? 'board' : 'play'}/${code}`);
-        }}>
-          <Label htmlFor="code" className="justify-center text-lg">Four-digit game code</Label>
-          <Input id="code" className="h-20 pl-[0.45em] text-center font-display text-5xl tracking-[0.45em] md:text-5xl"
-            inputMode="numeric" autoComplete="off" required pattern="[0-9]{4}" maxLength={4} placeholder="----"
-            value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
-          <Button type="submit" size="lg" className="w-full" disabled={busy || code.length !== 4}>
-            {board ? 'Show the board' : 'Join a game'} <ArrowRightIcon />
-          </Button>
-        </form>
-        <Button asChild variant="ghost" className="mt-2">
-          <Link to={board ? '/' : code.length === 4 ? `/board/${code}` : '/board'}>{board ? 'Back to home' : <><TvIcon /> Show the board</>}</Link>
-        </Button>
+      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-5 py-8">
+        {/* Pieces of the board: square blue cells on black grout */}
+        <div className="grid gap-1 bg-grout p-1 shadow-sheet">
+          <h1 className="bg-board-screen px-4 py-9 text-center font-display text-[clamp(3rem,15vw,4.5rem)] uppercase leading-[0.95] text-white text-shadow-hard-lg shadow-tile">Jeopardy Pro</h1>
+          <form className="space-y-3 bg-board-cell px-4 pt-4 pb-5 shadow-tile" onSubmit={e => {
+            e.preventDefault();
+            if (code.length === 4) navigate(`/${board ? 'board' : 'play'}/${code}`);
+          }}>
+            <Label htmlFor="code" className="justify-center text-lg text-white">{board ? 'Show the board for game' : 'Join with a game code'}</Label>
+            <Input id="code" className="h-20 border-0 bg-studio-950 pl-[0.45em] text-center font-display text-5xl tracking-[0.45em] text-gold placeholder:text-studio-500 md:text-5xl"
+              inputMode="numeric" autoComplete="off" required pattern="[0-9]{4}" maxLength={4} placeholder="0000"
+              value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
+            <Button type="submit" size="lg" className="w-full" disabled={busy || code.length !== 4}>
+              {board ? 'Show the board' : 'Join a game'} <ArrowRightIcon />
+            </Button>
+          </form>
+          {!board && (
+            <Link to="/ai-clues" className="flex min-h-24 items-center justify-between gap-4 bg-board-cell px-5 py-4 shadow-tile hover:brightness-125 active:brightness-90">
+              <span>
+                <span className="block font-display text-[1.75rem] uppercase leading-tight text-white text-shadow-hard">Host a new game</span>
+                <span className="text-base leading-snug text-studio-200">Name the categories. AI writes the clues.</span>
+              </span>
+              <ArrowRightIcon className="size-7 shrink-0 text-white" aria-hidden />
+            </Link>
+          )}
+        </div>
+        {board && <Button asChild variant="ghost" className="mt-4"><Link to="/">Back to home</Link></Button>}
         {!board && (
           <>
-            <div className="mt-5 space-y-3 border-t pt-7">
-              <RoomModeChoice phonesOnly={phonesOnly} onChange={setPhonesOnly} />
-              <Button size="lg" className="w-full" variant="secondary" disabled={busy} onClick={() => navigate('/ai-clues', { state: { phonesOnly } })}>Host a new game</Button>
-              <Button className="w-full" variant="ghost" loading={busy} onClick={host}>Open a room without a game</Button>
-              {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
-            </div>
-            <nav className="mt-3 flex flex-wrap justify-center">
-              <Button asChild variant="ghost" className="px-3"><Link to="/seasons"><LibraryIcon /> Browse games</Link></Button>
-              <Button asChild variant="ghost" className="px-3"><Link to="/editor"><PencilIcon /> Editor</Link></Button>
+            <nav className="mt-5 grid grid-cols-2">
+              <Button asChild variant="ghost" className="px-2"><Link to="/seasons"><LibraryIcon /> Browse games</Link></Button>
+              <Button asChild variant="ghost" className="px-2"><Link to="/editor"><PencilIcon /> Editor</Link></Button>
+              <Button asChild variant="ghost" className="px-2"><Link to={code.length === 4 ? `/board/${code}` : '/board'}><TvIcon /> Show the board</Link></Button>
+              <Button variant="ghost" className="px-2" loading={busy} onClick={host}>{!busy && <DoorOpenIcon />} Empty room</Button>
             </nav>
+            {error && <p className="mt-3 text-center text-bad" role="alert">{error}</p>}
             {TestLab && <Link className="mt-4 self-center py-3 text-[0.9375rem] text-muted-foreground hover:underline" to="/lab">Multiplayer lab</Link>}
             <footer className="-mx-2 mt-4 flex flex-wrap items-center justify-center gap-x-4 text-center text-[0.8125rem] leading-5 text-muted-foreground">
               <span>

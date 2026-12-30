@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Shared shell for the browsing and editing screens: set-blue header on top, a scrolling page under it. */
-export function Page({ title, subtitle, actions, children }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+export function Page({ title, subtitle, actions, footer, children }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-stage text-foreground">
       <header className="shrink-0 border-b bg-studio-900">
@@ -20,6 +20,7 @@ export function Page({ title, subtitle, actions, children }: { title: React.Reac
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</div>
       </main>
+      {footer}
     </div>
   );
 }
