@@ -19,7 +19,7 @@ import { Centered, Heading, RankedList, RevealCard } from './jeopardy/phone';
 import { Sheet } from './jeopardy/sheet';
 import { PhoneStage } from './PhoneGame';
 import type { PhoneBuzzer } from './PhoneGame';
-import { answerCard, ddMax, ddStep, finalClue, findActive, hasAnswer, hasWager, isTied, maxFinalWager, ordinal, playerById, rankOf, sortedByScore, usd } from '../utils/game';
+import { answerCard, buzzTime, ddMax, ddStep, finalClue, findActive, hasAnswer, hasWager, isTied, maxFinalWager, ordinal, playerById, rankOf, sortedByScore, usd } from '../utils/game';
 
 const NAME_MAX = 40;
 
@@ -316,7 +316,7 @@ function DailyDoubleView({ me }: { me: Player }) {
 /* ---------- The phone ---------- */
 
 const PlayerView: React.FC = () => {
-  const { gameState: g, joinGame, rejoinAs, buzz, currentPlayerId, isConnected, notice, dismissNotice } = useGame();
+  const { gameState: g, joinGame, rejoinAs, buzz, serverNow, currentPlayerId, isConnected, notice, dismissNotice } = useGame();
   const [name, setName] = useState('');
   const [ink, setInk] = useState('');
   const [q, setQ] = useState('');
@@ -332,8 +332,8 @@ const PlayerView: React.FC = () => {
 
   const player = currentPlayerId ? g.players.find((p) => p.id === currentPlayerId) : undefined;
   const lockedUntil = player?.lockedOutUntil ?? 0;
-  useNow(lockedUntil > Date.now(), 50); // re-render until the penalty runs out
-  const isLockedOut = lockedUntil > Date.now();
+  useNow(lockedUntil > serverNow(), 50); // re-render until the penalty runs out
+  const isLockedOut = lockedUntil > serverNow();
   const uid = React.useId();
 
   const disconnected = useRef(false);
@@ -347,22 +347,22 @@ const PlayerView: React.FC = () => {
     }
   }, [isConnected, currentPlayerId]);
 
-  // Clear the optimistic state and buzz the phone when the server confirms the outcome
+  // Vibrate when the server confirms the outcome
   useEffect(() => {
     const curr = player?.buzzerStatus;
     prevBuzzerStatusRef.current = curr;
-    if (curr === BuzzerStatus.WINNER || curr === BuzzerStatus.LOSER) {
-      if (pendingBuzzTimeoutRef.current) {
-        clearTimeout(pendingBuzzTimeoutRef.current);
-        pendingBuzzTimeoutRef.current = null;
-      }
-      setIsPendingBuzz(false);
-    }
     if (!player || typeof navigator === 'undefined' || !navigator.vibrate) return;
     if (curr === BuzzerStatus.WINNER) navigator.vibrate([100, 50, 100]);
     else if (curr === BuzzerStatus.LOSER) navigator.vibrate(200);
     else if (curr === BuzzerStatus.ARMED) navigator.vibrate(50);
   }, [player?.buzzerStatus]);
+
+  // The server answered the press, or a new race began: the buzzer is live again
+  useEffect(() => {
+    if (pendingBuzzTimeoutRef.current) clearTimeout(pendingBuzzTimeoutRef.current);
+    pendingBuzzTimeoutRef.current = null;
+    setIsPendingBuzz(false);
+  }, [player?.buzzerStatus, lockedUntil, g.armTimestamp, g.activeClueId]);
 
   useEffect(() => {
     return () => {
@@ -370,9 +370,9 @@ const PlayerView: React.FC = () => {
     };
   }, []);
 
-  const handleBuzz = () => {
+  const handleBuzz = (pressedAt: number) => {
     if (!player || isPendingBuzz) return;
-    buzz(player.id);
+    buzz(player.id, pressedAt);
     setIsPendingBuzz(true);
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(50);
     // Safety valve: clear the pending state if the server never answers (e.g. a dropped connection)
@@ -475,13 +475,14 @@ const PlayerView: React.FC = () => {
 
   // One description of the buzzer: the full-screen pad in a TV room, the small one under the clue in a phones-only room
   const penalty = `${penaltySeconds} ${penaltySeconds === 1 ? 'second' : 'seconds'}`;
-  const backIn = ((lockedUntil - Date.now()) / 1000).toFixed(1);
+  const backIn = ((lockedUntil - serverNow()) / 1000).toFixed(1);
   const othersLeft = g.players.some((p) => !(g.missedPlayerIds ?? []).includes(p.id));
+  const mine = buzzTime(g, player.id);
   let buzzer: PhoneBuzzer;
   if (!isConnected) {
     buzzer = { state: 'offline', hint: 'Your device lost its connection. It will rejoin on its own.', short: 'Reconnecting…' };
   } else if (player.buzzerStatus === BuzzerStatus.WINNER) {
-    buzzer = { state: 'winner', hint: 'Answer out loud. The host will judge.', short: 'Answer out loud.' };
+    buzzer = { state: 'winner', time: mine, hint: 'Answer out loud. The host will judge.', short: 'Answer out loud.' };
   } else if (missed) {
     // One attempt per clue: out until the host moves to the next clue, whatever the buzzers do
     buzzer = {
@@ -494,7 +495,7 @@ const PlayerView: React.FC = () => {
   } else if (isPendingBuzz) {
     buzzer = { state: 'sent', hint: 'Waiting for the server to confirm.', short: 'Checking…' };
   } else if (player.buzzerStatus === BuzzerStatus.LOSER) {
-    buzzer = { state: 'slow', hint: `${answering?.name ?? 'Someone'} buzzed first. You can try again if they miss.`, short: 'You can try again if they miss.' };
+    buzzer = { state: 'slow', time: mine, hint: `${answering ? `${answering.name} ${buzzTime(g, answering.id)}` : 'Someone'} buzzed first. You can try again if they miss.`, short: 'You can try again if they miss.' };
   } else if (player.buzzerStatus === BuzzerStatus.ARMED) {
     buzzer = { state: 'armed', onPress: handleBuzz, hint: 'Buzzers are open. Tap anywhere on the pad.', short: 'Tap to buzz in.' };
   } else if (player.buzzerStatus === BuzzerStatus.LOCKED) {
@@ -538,7 +539,7 @@ const PlayerView: React.FC = () => {
       </Centered>
     );
   } else {
-    view = <BuzzPad state={buzzer.state} hint={buzzer.hint} onPress={buzzer.onPress} />;
+    view = <BuzzPad state={buzzer.state} time={buzzer.time} hint={buzzer.hint} onPress={buzzer.onPress} />;
   }
 
   return (

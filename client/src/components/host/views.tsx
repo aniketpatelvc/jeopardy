@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils';
 import { useGame, useLibraryRoot } from '@/services/gameService';
 import { GamePhase } from '@/types';
 import type { GameState, Player } from '@/types';
-import { buzzDelaySeconds, cluesLeft, ddMax, ddStep, finalClue, findActive, finalStep, hasAnswer, hasWager, nextRound, playerById, preFinalScore, rankOf, revealOrder, roundName, sortedByScore, usd } from '@/utils/game';
-import { ActionBar, Body, ClueCard, FinalStepper, PlayerName, secs } from './parts';
+import { buzzTime, cluesLeft, ddMax, ddStep, finalClue, findActive, finalStep, hasAnswer, hasWager, nextRound, playerById, preFinalScore, rankOf, revealOrder, roundName, sortedByScore, usd } from '@/utils/game';
+import { ActionBar, Body, ClueCard, FinalStepper, PlayerName } from './parts';
 
 /** Every panel below fills the column it is given: Body scrolls, ActionBar stays pinned to the bottom. */
 
@@ -119,7 +119,7 @@ export function ClueView() {
   // One attempt per clue: after a miss, only players who have not tried can buzz
   const left = g.players.filter((p) => p.id !== g.activePlayerId && !missedIds.includes(p.id)).length;
   const allTried = g.players.length > 0 && g.players.every((p) => missedIds.includes(p.id));
-  const delay = buzzDelaySeconds(g);
+  const also = g.players.filter((p) => p.id !== g.activePlayerId && g.buzzTimes?.[p.id] !== undefined).sort((a, b) => g.buzzTimes![a.id] - g.buzzTimes![b.id]);
 
   return (
     <>
@@ -127,8 +127,8 @@ export function ClueView() {
         {active && (
           <section className="rounded-md border-2 border-primary bg-studio-800 p-4" aria-label="First to buzz">
             <p className="font-ui text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">{missedIds.length ? 'Buzzed in' : 'First to buzz'}</p>
-            <p className="mt-1 font-display text-3xl uppercase leading-[1.05] text-gold-bright text-shadow-hard [overflow-wrap:anywhere]">{active.name}</p>
-            {delay !== null && <p className="mt-2 text-[0.9375rem] text-muted-foreground">{secs(delay)} after the buzzers opened</p>}
+            <p className="mt-1 font-display text-3xl uppercase leading-[1.05] text-gold-bright text-shadow-hard [overflow-wrap:anywhere]">{active.name} {buzzTime(g, active.id)}</p>
+            {also.length > 0 && <p className="mt-2 text-[0.9375rem] text-muted-foreground">Then {also.map((p) => `${p.name} ${buzzTime(g, p.id)}`).join(', ')}</p>}
           </section>
         )}
         {!active && (

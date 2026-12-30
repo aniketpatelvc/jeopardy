@@ -10,10 +10,12 @@ const createRooms = require('./rooms');
 const ROUNDS = ['JEOPARDY', 'DOUBLE_JEOPARDY', 'FINAL_JEOPARDY'];
 const cloneCategories = (categories) => JSON.parse(JSON.stringify(categories || []));
 
-// Latency mitigation constants
-const BUZZ_ARBITRATION_WINDOW_MS = 50;  // Collect buzzes for this long before picking a winner
-const EARLY_BUZZ_TOLERANCE_MS = 50;     // Grace period to avoid false penalties from clock drift
-const BUZZ_TIMESTAMP_MAX_SKEW_MS = 500; // Anti-cheat: reject client timestamps this far off server time
+// Buzzer timing. Each phone times its own player, from its buzzer turning green to the press, so a slow connection or a
+// wrong clock costs nobody anything. The quickest time wins. See openBuzzers for how long the server waits for slower phones.
+const BUZZ_JITTER_MS = 40;      // Extra wait on top of a phone's measured delay
+const BUZZ_MAX_WAIT_MS = 400;   // Longest wait after the first buzz, however slow another phone is
+const BUZZ_ASLEEP_MS = 1500;    // A phone that has not reported its buzzer green by now is not waited for
+const BUZZ_MAX_DELAY_MS = 1000; // Most a claimed time may differ from what the server saw, against made-up times
 
 // Phones-only rooms: how long every phone shows a clue's correct response once the clue closes
 const REVEAL_MS = 6000;
@@ -60,7 +62,7 @@ function createDefaultGameState(gameId, settings) {
     buzzersOpen: false,
     activePlayerId: null,
     players: [],
-    lastBuzzTime: 0,
+    buzzTimes: {},            // playerId -> reaction in ms, for the buzzers' current opening; filled in once a winner is picked
     earlyBuzzPenaltyDuration: 3000,
     dailyDoublePlayerId: null,
     dailyDoubleWager: null,          // Confirmed wager; the clue shows once this is set
@@ -73,8 +75,7 @@ function createDefaultGameState(gameId, settings) {
     missedPlayerIds: [],      // Players who answered the current clue incorrectly; one attempt per clue, so they stay out until the next clue
     lastReveal: null,         // { clueId, answer, until, playerId, correct, amount } for a few seconds after a clue closes
     finalResponse: null,      // Final Jeopardy's correct response, once every player has been judged
-    armTimestamp: null,   // Server time when buzzers were last armed
-    pendingWinner: null,  // { playerId, effectiveBuzzTime } during arbitration window
+    armTimestamp: null,       // Server time the buzzers last opened, which also identifies that opening
     lobby: false,         // A game is loaded, but the host has not started it: the board and phones still show the way in
     boardConnected: false, // Whether an audience board is open (kept up to date in rooms.js)
     loadedGame: null,     // { id, title, rounds: { JEOPARDY, DOUBLE_JEOPARDY, FINAL_JEOPARDY } as category counts } for a library game
@@ -113,7 +114,7 @@ function openClue(game, clueId) {
   game.dailyDoubleSubmittedWager = null;
   game.missedPlayerIds = [];
   game.armTimestamp = null;
-  game.pendingWinner = null;
+  game.buzzTimes = {};
   game.lastReveal = null;
 
   game.players.forEach(p => {
@@ -160,25 +161,23 @@ function freshGameFrom(previous, gameId, keepPlayers) {
   return newGame;
 }
 
-// Finalize the buzzer winner after the arbitration window has closed.
-// By delaying the broadcast we avoid a "winner flip" when two buzzes arrive
-// within milliseconds of each other.
-function finalizeWinner(game, broadcast) {
-  if (!game.pendingWinner || !game.buzzersOpen) return;
+// The current opening of each game's buzzers: { at, seen, times, first, timer, winner }. Kept off the game, which every screen is sent.
+//   seen:  playerId -> how long after opening their phone reported its buzzer green (there and back, so one full delay)
+//   times: playerId -> their reaction in ms
+const openings = new WeakMap();
 
-  const { playerId } = game.pendingWinner;
-  game.buzzersOpen = false;
-  game.activePlayerId = playerId;
-  game.lastBuzzTime = game.pendingWinner.effectiveBuzzTime;
-  game.pendingWinner = null;
+const canStillBuzz = (game, p) => p.isConnected && !game.missedPlayerIds.includes(p.id) && !(p.lockedOutUntil > Date.now());
 
-  const winner = game.players.find(p => p.id === playerId);
-  game.players.forEach(p => {
-    p.buzzerStatus = p.id === playerId ? BuzzerStatus.WINNER : BuzzerStatus.LOSER;
-  });
-
-  console.log(`Winner after arbitration: ${winner ? winner.name : playerId}`);
-  broadcast(game.gameId);
+// When the winner can be picked. A quicker press that is still travelling lands by: opening + best time so far + that phone's delay.
+function decideAt(game, o) {
+  const best = Math.min(...o.times.values());
+  let until = 0;
+  for (const p of game.players) {
+    if (o.times.has(p.id) || !canStillBuzz(game, p)) continue;
+    if (o.seen.has(p.id)) until = Math.max(until, o.at + best + o.seen.get(p.id) + BUZZ_JITTER_MS);
+    else if (Date.now() - o.at < BUZZ_ASLEEP_MS) until = Infinity;
+  }
+  return Math.min(until, o.first + BUZZ_MAX_WAIT_MS);
 }
 
 // A drawn name: strokes of "x,y" points on a 300 by 120 pad (client/src/utils/ink.ts). Nothing else is passed on to other screens.
@@ -214,6 +213,51 @@ module.exports = function(io, options) {
       game.lastReveal = null;
       broadcast(game.gameId);
     }, revealMs).unref();
+  }
+
+  // Lets a locked-out player in again once the penalty is over, if the buzzers are still open.
+  function releaseLater(game, player) {
+    setTimeout(() => {
+      if (getGame(game.gameId) !== game || !game.buzzersOpen || player.lockedOutUntil > Date.now()) return;
+      if (player.buzzerStatus !== BuzzerStatus.LOCKED || game.missedPlayerIds.includes(player.id)) return;
+      player.buzzerStatus = BuzzerStatus.ARMED;
+      broadcast(game.gameId);
+    }, player.lockedOutUntil - Date.now() + 1).unref();
+  }
+
+  // Every way the buzzers open: the host opens them, a wrong answer, a cancelled buzz. Each is a new race with its own times.
+  function openBuzzers(game) {
+    clearTimeout(openings.get(game)?.timer);
+    const at = Math.max(Date.now(), (game.armTimestamp ?? 0) + 1); // Never the same twice, so a late press cannot join the next race
+    openings.set(game, { at, seen: new Map(), times: new Map(), first: 0, timer: null, winner: null });
+    game.buzzersOpen = true;
+    game.activePlayerId = null;
+    game.armTimestamp = at;
+    game.buzzTimes = {};
+    game.players.forEach(p => {
+      const isOut = game.missedPlayerIds.includes(p.id); // One attempt per clue
+      const isPenalized = p.lockedOutUntil > Date.now();
+      p.buzzerStatus = isOut ? BuzzerStatus.LOSER : isPenalized ? BuzzerStatus.LOCKED : BuzzerStatus.ARMED;
+      if (isPenalized && !isOut) releaseLater(game, p);
+    });
+  }
+
+  function pickWinner(game, o) {
+    if (getGame(game.gameId) !== game || openings.get(game) !== o || !game.buzzersOpen) return;
+    const [winner] = [...o.times].filter(([id]) => game.players.some(p => p.id === id)).sort((a, b) => a[1] - b[1]);
+    if (!winner) {
+      o.times.clear();
+      return;
+    }
+    o.winner = winner[0];
+    game.buzzersOpen = false;
+    game.activePlayerId = o.winner;
+    game.buzzTimes = Object.fromEntries(o.times);
+    game.players.forEach(p => {
+      p.buzzerStatus = p.id === o.winner ? BuzzerStatus.WINNER : BuzzerStatus.LOSER;
+    });
+    console.log(`Buzz won in ${Math.round(winner[1])} ms, picked ${Date.now() - o.first} ms after the first buzz arrived`);
+    broadcast(game.gameId);
   }
 
   io.on('connection', (socket) => {
@@ -256,71 +300,61 @@ module.exports = function(io, options) {
     });
 
     // Player actions
-    on('player:buzz', ({ gameId, playerId, buzzTimestamp }) => {
+    // The phone's buzzer has just turned green. `opening` is the armTimestamp it was sent.
+    on('player:buzzerGreen', ({ gameId, playerId, opening }) => {
+      const o = openings.get(getGame(gameId));
+      if (o && o.at === opening && !o.seen.has(playerId)) o.seen.set(playerId, Date.now() - o.at);
+    });
+
+    /**
+     *   emit('player:buzz', { opening, reactionMs })   opening: the armTimestamp raced on; reactionMs: green to press, by the phone's clock
+     *   emit('player:buzz', { early: true })           pressed before that phone's buzzer was green
+     * Without reactionMs (the phone connected after the buzzers opened) the server uses the time it saw.
+     */
+    on('player:buzz', ({ gameId, playerId, opening, reactionMs, early }) => {
       const game = getGame(gameId);
-
-      // 1. If someone already won (is answering), ignore
-      if (game.activePlayerId) {
-        return;
-      }
-
       const player = game.players.find(p => p.id === playerId);
-      if (!player) return;
+      if (!player || game.missedPlayerIds.includes(playerId)) return; // One attempt per clue
+      if (!game.activeClueId || game.phase !== GamePhase.CLUE || game.round === 'FINAL_JEOPARDY') return;
 
-      // One attempt per clue: a player who already answered this clue incorrectly cannot buzz again until the next clue
-      if (game.missedPlayerIds.includes(playerId)) return;
-
-      // 2. Check for lockout/penalty
       const now = Date.now();
-      if (player.lockedOutUntil && player.lockedOutUntil > now) {
+      const o = openings.get(game);
+      const racing = game.armTimestamp !== null && o?.at === game.armTimestamp;
+      if (opening !== undefined && !(racing && opening === o.at)) return; // Pressed for a race that is already over
+
+      if (!game.activePlayerId && player.lockedOutUntil > now) {
         socket.emit('player:lockedOut', { playerId, remainingTime: player.lockedOutUntil - now });
         return;
       }
+      if (!game.activePlayerId && (early === true || !game.buzzersOpen)) {
+        player.lockedOutUntil = now + game.earlyBuzzPenaltyDuration;
+        player.buzzerStatus = BuzzerStatus.LOCKED;
+        if (game.buzzersOpen) releaseLater(game, player);
+        socket.emit('player:earlyBuzz', { playerId, penaltyDuration: game.earlyBuzzPenaltyDuration });
+        broadcast(gameId);
+        return;
+      }
+      if (!racing || early === true || o.times.has(playerId)) return;
 
-      // 3. Validate and resolve the effective buzz time.
-      //    The client sends its clock-offset-adjusted estimate of server time.
-      //    We accept it only if it is within BUZZ_TIMESTAMP_MAX_SKEW_MS of our
-      //    own clock to guard against cheating or extreme drift.
-      const isClientTimestampValid =
-        typeof buzzTimestamp === 'number' &&
-        Math.abs(buzzTimestamp - now) <= BUZZ_TIMESTAMP_MAX_SKEW_MS;
-      const effectiveBuzzTime = isClientTimestampValid ? buzzTimestamp : now;
+      const elapsed = now - o.at;
+      const time = Number.isFinite(reactionMs) ? Math.min(elapsed, Math.max(reactionMs, elapsed - BUZZ_MAX_DELAY_MS, 0)) : elapsed;
+      console.log(`Buzz from ${player.name}: ${Math.round(time)} ms, arrived after ${elapsed} ms`);
 
-      // 4. Early buzz detection (buzzing before buzzers are armed).
-      //    Use armTimestamp if available so that clock-offset-adjusted timestamps
-      //    are compared fairly; fall back to the simple !buzzersOpen check.
-      if (!game.buzzersOpen && game.activeClueId && game.phase === GamePhase.CLUE && game.round !== 'FINAL_JEOPARDY') {
-        const isEarlyBuzz = game.armTimestamp !== null
-          ? effectiveBuzzTime < (game.armTimestamp - EARLY_BUZZ_TOLERANCE_MS)
-          : true; // buzzersOpen is false and no armTimestamp — definitely early
-        if (isEarlyBuzz) {
-          player.lockedOutUntil = now + game.earlyBuzzPenaltyDuration;
-          socket.emit('player:earlyBuzz', { playerId, penaltyDuration: game.earlyBuzzPenaltyDuration });
-          broadcast(gameId);
-          return;
-        }
-        // If buzzTimestamp is just inside the tolerance window, fall through to
-        // the valid-buzz path below (buzzers may have opened in transit).
+      if (game.activePlayerId) {
+        // Second place and later: too late to win, but their time is still shown
+        if (o.winner !== game.activePlayerId || time < o.times.get(o.winner)) return;
+        o.times.set(playerId, time);
+        game.buzzTimes = Object.fromEntries(o.times);
+        broadcast(gameId);
+        return;
       }
 
-      // 5. Valid buzz — collect within the arbitration window, then pick winner.
-      //    This prevents "winner flip" when two players buzz within ~50 ms of
-      //    each other: we delay the broadcast and keep the earliest timestamp.
-      if (game.buzzersOpen) {
-        if (game.pendingWinner === null) {
-          // First buzz in this round — set as tentative winner and start timer
-          game.pendingWinner = { playerId, effectiveBuzzTime };
-          setTimeout(() => {
-            if (getGame(gameId) === game) finalizeWinner(game, broadcast);
-          }, BUZZ_ARBITRATION_WINDOW_MS);
-          console.log(`Player ${player.name} buzzed first (arbitrating…)`);
-        } else if (effectiveBuzzTime < game.pendingWinner.effectiveBuzzTime) {
-          // Earlier timestamp arrived before the window closed — update winner
-          game.pendingWinner = { playerId, effectiveBuzzTime };
-          console.log(`Player ${player.name} takes the lead with earlier timestamp`);
-        }
-        // Later timestamps are silently ignored — the setTimeout will finalize
-      }
+      o.times.set(playerId, time);
+      if (o.times.size === 1) o.first = now;
+      clearTimeout(o.timer);
+      const wait = decideAt(game, o) - now;
+      if (wait <= 0) pickWinner(game, o);
+      else o.timer = setTimeout(() => pickWinner(game, o), wait);
     });
     
     on('player:submitWager', ({ gameId, playerId, amount }) => {
@@ -423,7 +457,6 @@ module.exports = function(io, options) {
       game.dailyDoubleSubmittedWager = null;
       game.missedPlayerIds = [];
       game.armTimestamp = null;
-      game.pendingWinner = null;
 
       game.players.forEach(p => {
         p.buzzerStatus = BuzzerStatus.IDLE;
@@ -434,33 +467,8 @@ module.exports = function(io, options) {
 
     on('host:armBuzzers', ({ gameId }) => {
       const game = getGame(gameId);
-      const now = Date.now();
-
-      game.buzzersOpen = true;
-      game.armTimestamp = now;  // Record when buzzers opened for timestamp-based early-buzz checks
-      game.pendingWinner = null;
-      
-      game.players.forEach(p => {
-        const isOut = game.missedPlayerIds.includes(p.id); // Already tried this clue
-        const isPenalized = p.lockedOutUntil && p.lockedOutUntil > now;
-        p.buzzerStatus = isOut ? BuzzerStatus.LOSER : isPenalized ? BuzzerStatus.LOCKED : BuzzerStatus.ARMED;
-        
-        // Schedule penalty release
-        if (isPenalized && !isOut) {
-          const delay = p.lockedOutUntil - now;
-          setTimeout(() => {
-            const currentGame = getGame(gameId);
-            if (currentGame === game && currentGame.buzzersOpen && !currentGame.activePlayerId) {
-              const player = currentGame.players.find(pl => pl.id === p.id);
-              if (player && !currentGame.missedPlayerIds.includes(player.id)) {
-                player.buzzerStatus = BuzzerStatus.ARMED;
-                broadcast(gameId);
-              }
-            }
-          }, delay);
-        }
-      });
-      
+      if (game.buzzersOpen || game.activePlayerId) return; // A double tap must not restart the race
+      openBuzzers(game);
       console.log(`Buzzers armed for game ${gameId}`);
       broadcast(gameId);
     });
@@ -522,12 +530,7 @@ module.exports = function(io, options) {
           // Wrong answer - reopen buzzers for everyone who has not tried this clue yet.
           // Each player gets one attempt per clue, so earlier misses stay out too.
           if (!game.missedPlayerIds.includes(player.id)) game.missedPlayerIds.push(player.id);
-          game.buzzersOpen = true;
-          game.activePlayerId = null;
-          
-          game.players.forEach(p => {
-            p.buzzerStatus = game.missedPlayerIds.includes(p.id) ? BuzzerStatus.LOSER : BuzzerStatus.ARMED;
-          });
+          openBuzzers(game);
 
           // Nobody left to buzz: the clue is over, so show its answer
           if (!game.players.some(p => p.isConnected && !game.missedPlayerIds.includes(p.id))) {
@@ -537,7 +540,6 @@ module.exports = function(io, options) {
             game.buzzersOpen = false;
             game.missedPlayerIds = [];
             game.armTimestamp = null;
-            game.pendingWinner = null;
             game.players.forEach(p => { p.buzzerStatus = BuzzerStatus.IDLE; });
           }
         }
@@ -549,14 +551,8 @@ module.exports = function(io, options) {
     
     on('host:cancelBuzz', ({ gameId }) => {
       const game = getGame(gameId);
-      game.buzzersOpen = true;
-      game.activePlayerId = null;
-      
-      // The cancelled buzz costs nothing, but players who already missed this clue stay out
-      game.players.forEach(p => {
-        p.buzzerStatus = game.missedPlayerIds.includes(p.id) ? BuzzerStatus.LOSER : BuzzerStatus.ARMED;
-      });
-      
+      if (!game.activePlayerId) return;
+      openBuzzers(game); // The cancelled buzz costs nothing, but players who already missed this clue stay out
       broadcast(gameId);
     });
     
@@ -606,7 +602,6 @@ module.exports = function(io, options) {
       game.dailyDoubleSubmittedWager = null;
       game.missedPlayerIds = [];
       game.armTimestamp = null;
-      game.pendingWinner = null;
 
       game.players.forEach(p => {
         p.buzzerStatus = BuzzerStatus.IDLE;

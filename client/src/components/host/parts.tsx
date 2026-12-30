@@ -320,7 +320,6 @@ export function FinalStepper({ step }: { step: 0 | 1 | 2 | 3 | 4 }) {
   );
 }
 
-export const secs = (s: number) => `${s.toFixed(3)} s`;
 
 /** A player's name where space is tight: wraps to two lines, never grows past them. */
 export function PlayerName({ children, className }: { children: React.ReactNode; className?: string }) {

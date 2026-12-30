@@ -67,15 +67,21 @@ const states: Record<BuzzerState, { label: string; cap: string; ink: string; bad
  * Only the waiting (early buzz) and armed states can be pressed. The full one fills the screen; the compact one (phones-only
  * rooms) is a wide button under the clue, or a column beside it when the phone is on its side.
  */
-export function BuzzPad({ state, hint, short, onPress, compact }: { state: BuzzerState; hint: string; short?: string; onPress?: () => void; compact?: boolean }) {
+export function BuzzPad({ state, time, hint, short, onPress, compact }: { state: BuzzerState; time?: string; hint: string; short?: string; onPress?: (pressedAt: number) => void; compact?: boolean }) {
   const s = states[state];
   const press = state === 'waiting' || state === 'armed';
   const button = (
     <button
       type="button"
       disabled={!press}
-      onClick={onPress}
-      aria-label={s.label}
+      // On touch, not on release: how long someone holds the button must not count
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        const now = performance.now();
+        onPress?.(e.timeStamp <= now && now - e.timeStamp < 1000 ? e.timeStamp : now);
+      }}
+      onClick={(e) => e.detail === 0 && onPress?.(performance.now())} // Keyboards and screen readers
+      aria-label={time ? `${s.label} ${time}` : s.label}
       style={{ '--cap': s.cap } as React.CSSProperties}
       className={cn(
         'group grid w-full touch-manipulation select-none place-items-center enabled:cursor-pointer disabled:cursor-default',
@@ -98,6 +104,7 @@ export function BuzzPad({ state, hint, short, onPress, compact }: { state: Buzze
         >
           {s.icon}
           {s.label}
+          {time && <span className={cn('normal-case', compact ? 'text-2xl' : 'text-[0.6em]')}>{time}</span>}
         </span>
       </span>
     </button>

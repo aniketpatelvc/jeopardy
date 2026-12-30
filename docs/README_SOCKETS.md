@@ -75,7 +75,7 @@ The server maintains game state in memory and broadcasts updates to all connecte
   activePlayerId: string | null
   controlPlayerId: string | null  // who picks the next clue: the round's first picker, then the last correct answerer
   players: Player[]
-  lastBuzzTime: number
+  buzzTimes?: Record<string, number>  // reaction in ms by player, once a buzz is won
   earlyBuzzPenaltyDuration: number
   dailyDoublePlayerId: string | null
   dailyDoubleWager: number | null

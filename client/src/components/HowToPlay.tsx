@@ -49,9 +49,9 @@ function Practice() {
     return () => window.clearTimeout(timer);
   }, [state]);
 
-  const press = () => {
+  const press = (at: number) => {
     if (state === 'waiting') return setState('locked');
-    setTime((performance.now() - lit.current) / 1000);
+    setTime(Math.max(0, at - lit.current) / 1000);
     setState('winner');
   };
   const again = () => setState('waiting');
