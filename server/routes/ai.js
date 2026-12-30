@@ -138,6 +138,9 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
     }
     const { error, items, used } = readRequest(req.body);
     if (error) return res.status(400).json({ error });
+    // The page picks the id, so when it sends a request again after a lost connection it gets the same job, not a second bill
+    const id = /^[\w-]{16,64}$/.test(req.body.id) ? req.body.id : randomUUID();
+    if (jobs.has(id)) return res.status(202).json({ id, left: left() });
     if (items.length > left()) {
       return res.status(429).json({ error: `Today's limit leaves ${left()} generation${left() === 1 ? '' : 's'}, and this needs ${items.length}. The limit resets at midnight UTC.` });
     }
@@ -150,7 +153,6 @@ function createAiRouter({ ask = askClaude, auth = requireHost, env = process.env
       items: items.map(({ id }) => ({ id, status: 'waiting', step: null, cost: 0 })),
       touched: now()
     };
-    const id = randomUUID();
     jobs.set(id, job);
     const startedOn = day;
     items.forEach((item, i) => waiting.push(() => {
